@@ -3448,11 +3448,22 @@ a {
 
   .client-action {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 6px 10px;
     padding: 10px 2px 0;
     border-left: 0;
     border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .client-action-note {
+    flex: 1 1 110px;
+    min-width: 0;
+    justify-content: flex-end;
+    text-align: right;
+    white-space: normal;
+    line-height: 1.35;
   }
 
   .client-info {
@@ -3744,5 +3755,406 @@ a {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ==========================================================================
+   Localization, league access & career ladder
+   ========================================================================== */
+
+.setup-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 30px;
+}
+
+.setup-topline .brand {
+  margin-bottom: 0;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 6px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.lang-switch .icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 1px;
+  color: var(--green);
+}
+
+.lang-switch .lang-opt {
+  padding: 2px 3px;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.lang-switch .lang-opt.is-active {
+  opacity: 1;
+  color: #f4fff9;
+}
+
+.lang-switch .lang-divider {
+  opacity: 0.35;
+}
+
+.lang-switch:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: var(--text);
+}
+
+.lang-switch:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.preview-league.is-start-tier {
+  border-color: rgba(52, 211, 153, 0.32);
+  background: linear-gradient(150deg, rgba(52, 211, 153, 0.12), rgba(4, 12, 18, 0.42));
+}
+
+.preview-league.is-start-tier .tier-tag {
+  color: var(--green-bright);
+  border-color: rgba(52, 211, 153, 0.35);
+  background: rgba(52, 211, 153, 0.12);
+}
+
+.access-card .card-head {
+  margin-bottom: 12px;
+}
+
+.access-list {
+  display: grid;
+  gap: 7px;
+}
+
+.access-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(4, 12, 18, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  min-width: 0;
+}
+
+.access-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 7px;
+}
+
+.access-dot .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.access-row.is-open .access-dot {
+  background: var(--green-soft);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  color: var(--green-bright);
+}
+
+.access-row.is-locked .access-dot {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  color: var(--faint);
+}
+
+.access-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.access-row.is-locked .access-name {
+  color: var(--muted);
+  font-weight: 550;
+}
+
+.access-state {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.access-row.is-open .access-state {
+  color: var(--green);
+}
+
+.access-next {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.07);
+}
+
+.access-next p {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-soft);
+}
+
+.access-next p .icon {
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  flex: none;
+  color: var(--gold);
+}
+
+.access-next.is-complete p .icon {
+  color: var(--green);
+}
+
+.access-next .meter {
+  height: 5px;
+}
+
+.club-group.is-locked .club-group-head h3 {
+  color: var(--muted);
+}
+
+.locked-league-panel {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 14px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+}
+
+.locked-league-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.locked-league-icon .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.locked-league-panel strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text-soft);
+  margin-bottom: 2px;
+}
+
+.locked-league-panel p {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.success-unlock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  margin: -4px 0 14px;
+  border-radius: 12px;
+  background: var(--green-soft);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  color: var(--green-bright);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.success-unlock .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+@media (max-width: 1120px) and (min-width: 861px) {
+  .access-card {
+    grid-column: 1 / -1;
+  }
+
+  .access-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .lang-switch {
+    gap: 3px;
+    padding: 5px 7px;
+    font-size: 10px;
+  }
+
+  .lang-switch .icon {
+    width: 12px;
+    height: 12px;
+  }
+
+  .access-state {
+    font-size: 10px;
+  }
+}
+
+/* Grid children must be allowed to shrink on narrow screens */
+.search-mini-list,
+.newcomer-list,
+.client-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.search-mini,
+.newcomer-card {
+  min-width: 0;
+}
+
+.modal-body {
+  min-height: 0;
+}
+
+@media (max-width: 560px) {
+  .stat-label {
+    align-items: flex-start;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.3;
+  }
+
+  .stat-label .icon {
+    flex: none;
+    margin-top: 1px;
+  }
+
+  .access-row {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    column-gap: 9px;
+    row-gap: 1px;
+    align-items: center;
+  }
+
+  .access-dot {
+    grid-row: 1 / span 2;
+  }
+
+  .access-name,
+  .access-state {
+    grid-column: 2;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    min-width: 0;
+  }
+
+  .access-name {
+    line-height: 1.35;
+  }
+
+  .access-state {
+    font-size: 10px;
+    line-height: 1.35;
+  }
+}
+
+/* Narrow-screen negotiation: keep term cells and club rows inside the modal */
+@media (max-width: 560px) {
+  .neg-terms {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .neg-terms > div {
+    min-width: 0;
+    padding: 7px 7px;
+  }
+
+  .neg-terms span {
+    font-size: 8.5px;
+    letter-spacing: 0.03em;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .neg-terms strong {
+    font-size: 11px;
+  }
+
+  .club-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .club-row {
+    min-width: 0;
+  }
+
+  .club-row-main {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .club-row-title {
+    flex: 1;
+  }
+
+  .need-tag {
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  .club-name {
+    overflow-wrap: anywhere;
+  }
+
+  .club-row-action .btn {
+    max-width: 100%;
+  }
+
+  .locked-league-panel > div,
+  .club-reject-reason > div {
+    min-width: 0;
   }
 }

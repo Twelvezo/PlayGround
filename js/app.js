@@ -8,6 +8,9 @@
   const C = TL.CONFIG;
   const D = TL.DATA;
   const E = TL.Engine;
+  const I18N = TL.I18N;
+  const t = TL.t;
+  const tp = TL.tp;
   const fmtMoney = TL.formatMoney;
   const fmtWage = TL.formatWage;
 
@@ -28,6 +31,69 @@
     returnFocus: null,
     focusDrawer: false,
   };
+
+  // ---------------------------------------------------------------------------
+  // Localization helpers
+  // ---------------------------------------------------------------------------
+  function isRu() { return I18N.getLang() === 'ru'; }
+
+  function windowName(w) { return t('window.' + w.id + '.name'); }
+
+  function countryName(country) {
+    const key = 'country.' + country.id;
+    const translated = t(key);
+    return translated === key ? country.name : translated;
+  }
+
+  function countryNameById(id) {
+    const key = 'country.' + id;
+    const translated = t(key);
+    if (translated !== key) return translated;
+    const country = D.COUNTRIES.find(function (c) { return c.id === id; });
+    return country ? country.name : id;
+  }
+
+  function leagueName(league) {
+    return isRu() ? (league.nameRu || league.name) : league.name;
+  }
+
+  function clubLeagueName(club) {
+    return isRu() ? (club.leagueNameRu || club.leagueName) : club.leagueName;
+  }
+
+  function nationalityName(p) {
+    const key = 'nat.' + p.nationalityCode;
+    const translated = t(key);
+    return translated === key ? p.nationalityName : translated;
+  }
+
+  function positionName(p) {
+    const key = 'pos.' + p.position;
+    const translated = t(key);
+    return translated === key ? p.positionLabel : translated;
+  }
+
+  function playerScouting(p) {
+    const S = C.SCOUTING;
+    const gap = p.potential - p.ability;
+    let trajectory;
+    if (p.age <= S.WONDERKID_MAX_AGE && gap >= S.WONDERKID_MIN_GAP) trajectory = 'WONDERKID';
+    else if (gap >= S.HIGH_POTENTIAL_MIN_GAP) trajectory = 'HIGH_POTENTIAL';
+    else if (p.age <= S.YOUNG_MAX_AGE) trajectory = 'YOUNG';
+    else if (p.age <= S.PRIME_MAX_AGE) trajectory = 'PRIME';
+    else trajectory = 'VETERAN';
+    return t('scout.line.' + p.position) + ' ' + t('scout.traj.' + trajectory);
+  }
+
+  function rejectionText(rejection) {
+    if (!rejection) return '';
+    if (rejection.reasonKey) return t(rejection.reasonKey, rejection.reasonParams);
+    return rejection.reason || '';
+  }
+
+  function unlockTiersLabel(tiers) {
+    return tiers.map(function (n) { return t('common.tier', { n: n }); }).join(', ');
+  }
 
   // ---------------------------------------------------------------------------
   // Icons & small HTML helpers
@@ -63,11 +129,13 @@
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>',
     trophy: '<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4a2 2 0 0 0 0 4h3"/><path d="M17 6h3a2 2 0 0 1 0 4h-3"/>',
     briefcase: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/>',
   };
 
   const LOG_ICONS = {
     info: 'info', window: 'calendar', arrive: 'sparkles', sign: 'user-plus',
     skip: 'user-x', transfer: 'check-circle', reject: 'x-circle', season: 'flag',
+    unlock: 'unlock',
   };
 
   function icon(name, cls) {
@@ -91,13 +159,24 @@
   }
 
   function brand() {
-    return '<div class="brand">' + brandMark() + '<div class="brand-text"><span class="brand-name">TOUCHLINE</span><span class="brand-sub">FOOTBALL AGENT</span></div></div>';
+    return '<div class="brand">' + brandMark() + '<div class="brand-text"><span class="brand-name">TOUCHLINE</span><span class="brand-sub">' + esc(t('brand.sub')) + '</span></div></div>';
+  }
+
+  function langSwitchButton() {
+    const ru = isRu();
+    const label = esc(t('common.langSwitch'));
+    return '<button type="button" class="lang-switch" data-action="toggle-language" data-testid="lang-switch" aria-label="' + label + '" title="' + label + '">' +
+      icon('globe') +
+      '<span class="lang-opt' + (!ru ? ' is-active' : '') + '">EN</span>' +
+      '<span class="lang-divider" aria-hidden="true">/</span>' +
+      '<span class="lang-opt' + (ru ? ' is-active' : '') + '">RU</span>' +
+    '</button>';
   }
 
   function ratingBadge(value, size) {
     const tier = value >= 78 ? 'elite' : value >= 68 ? 'great' : value >= 58 ? 'good' : 'base';
-    const small = size === 'sm' || size === 'xs' ? '' : '<small>OVR</small>';
-    return '<span class="rating rating-' + size + ' tier-' + tier + '" aria-label="Ability ' + value + '">' + value + small + '</span>';
+    const small = size === 'sm' || size === 'xs' ? '' : '<small>' + esc(t('common.ovr')) + '</small>';
+    return '<span class="rating rating-' + size + ' tier-' + tier + '" aria-label="' + esc(t('player.ability')) + ' ' + value + '">' + value + small + '</span>';
   }
 
   function clubMonogram(name) {
@@ -129,14 +208,15 @@
     let s = state.season;
     let w = state.week + 1;
     if (w > C.SEASON_WEEKS) { s += 1; w = 1; }
+    const base = t('preview.base', { season: s, week: w });
     const opening = E.windowStartingAt(w);
-    if (opening) return 'Season ' + s + ' · Week ' + w + ' — ' + opening.name + ' opens';
+    if (opening) return t('preview.opening', { base: base, window: windowName(opening) });
     const nextWin = E.windowForWeek(w);
     const prevWin = E.windowForWeek(state.week);
-    if (nextWin && !prevWin) return 'Season ' + s + ' · Week ' + w + ' — window opens';
-    if (!nextWin && prevWin) return 'Season ' + s + ' · Week ' + w + ' — window closes';
-    if (w === 1) return 'Season ' + s + ' · Week 1 — new season';
-    return 'Season ' + s + ' · Week ' + w;
+    if (nextWin && !prevWin) return t('preview.windowOpens', { base: base });
+    if (!nextWin && prevWin) return t('preview.windowCloses', { base: base });
+    if (w === 1) return t('preview.newSeason', { base: base });
+    return base;
   }
 
   // ---------------------------------------------------------------------------
@@ -145,67 +225,77 @@
   function renderSetup() {
     const country = D.COUNTRIES.find(function (c) { return c.id === ui.setup.countryId; }) || D.COUNTRIES[0];
     const options = D.COUNTRIES.map(function (c) {
-      return '<option value="' + c.id + '"' + (c.id === country.id ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+      return '<option value="' + c.id + '"' + (c.id === country.id ? ' selected' : '') + '>' + esc(countryName(c)) + '</option>';
     }).join('');
-    const leagueRows = country.leagues.slice(0, C.LEAGUES_COUNT).map(function (l, i) {
-      return '<div class="preview-league"><span class="tier-tag">Tier ' + (l.tier || i + 1) + '</span><span class="preview-league-name">' + esc(l.name) + '</span><span class="preview-count">' + l.clubs.length + ' clubs</span></div>';
+    const countryLeagues = country.leagues.slice(0, C.LEAGUES_COUNT);
+    const leagueRows = countryLeagues.map(function (l, i) {
+      const tier = l.tier || i + 1;
+      const isStart = tier === C.AGENT.START_TIER;
+      return '<div class="preview-league' + (isStart ? ' is-start-tier' : '') + '">' +
+        '<span class="tier-tag">' + esc(t('common.tier', { n: tier })) + '</span>' +
+        '<span class="preview-league-name">' + esc(leagueName(l)) + '</span>' +
+        '<span class="preview-count">' + esc(tp('unit.clubs', l.clubs.length)) + '</span>' +
+      '</div>';
     }).join('');
-    const topClubs = country.leagues[0].clubs.slice(0, 3).map(esc).join(', ');
-    const totalClubs = country.leagues.slice(0, C.LEAGUES_COUNT).reduce(function (n, l) { return n + l.clubs.length; }, 0);
+    const startLeague = countryLeagues[countryLeagues.length - 1] || countryLeagues[0];
+    const featureClubs = startLeague.clubs.slice(0, 3).map(esc).join(', ');
+    const totalClubs = countryLeagues.reduce(function (n, l) { return n + l.clubs.length; }, 0);
     const nameValue = ui.setup.agentName;
+    const errorText = ui.setup.error ? t(ui.setup.error) : '';
     const points = [
-      { icon: 'sparkles', title: 'Scout & sign', text: 'New free agents arrive when a window opens. Sign them as agency clients.' },
-      { icon: 'send', title: 'Negotiate moves', text: 'Pitch clients to clubs and earn a ' + Math.round(C.MONEY.COMMISSION_RATE * 100) + '% commission on every agreed deal.' },
-      { icon: 'shield', title: 'Read the market', text: 'Budgets, squad need, player consent and timing all decide the outcome.' },
+      { icon: 'sparkles', title: t('setup.point1.title'), text: t('setup.point1.text') },
+      { icon: 'send', title: t('setup.point2.title'), text: t('setup.point2.text', { rate: Math.round(C.MONEY.COMMISSION_RATE * 100) }) },
+      { icon: 'trophy', title: t('setup.point3.title'), text: t('setup.point3.text') },
     ].map(function (p) {
-      return '<li class="setup-point"><span class="point-icon">' + icon(p.icon) + '</span><div><strong>' + p.title + '</strong><span>' + p.text + '</span></div></li>';
+      return '<li class="setup-point"><span class="point-icon">' + icon(p.icon) + '</span><div><strong>' + esc(p.title) + '</strong><span>' + esc(p.text) + '</span></div></li>';
     }).join('');
+    const bottomTierLabel = t('common.tier', { n: C.AGENT.START_TIER });
 
     app.innerHTML =
       '<div class="setup" data-testid="setup-screen">' +
         '<div class="pitch-deco" aria-hidden="true"><span class="pitch-half"></span><span class="pitch-circle"></span></div>' +
         '<div class="setup-shell">' +
           '<section class="setup-hero">' +
-            brand() +
-            '<p class="eyebrow hero-eyebrow">Agent career mode</p>' +
-            '<h1>Own the <span class="hl">window.</span><br>Build the <span class="hl-gold">agency.</span></h1>' +
-            '<p class="lead">Scout free agents, sign them as your clients and negotiate moves to clubs across a ' + C.SEASON_WEEKS + '-week season. The window waits for nobody.</p>' +
+            '<div class="setup-topline">' + brand() + langSwitchButton() + '</div>' +
+            '<p class="eyebrow hero-eyebrow">' + esc(t('setup.eyebrow')) + '</p>' +
+            '<h1>' + esc(t('setup.title1a')) + ' <span class="hl">' + esc(t('setup.title1b')) + '</span><br>' + esc(t('setup.title2a')) + ' <span class="hl-gold">' + esc(t('setup.title2b')) + '</span></h1>' +
+            '<p class="lead">' + esc(t('setup.lead', { weeks: C.SEASON_WEEKS })) + '</p>' +
             '<ul class="setup-points">' + points + '</ul>' +
-            '<button type="button" class="text-link" data-action="open-rules">' + icon('book') + ' Read the simplified transfer rules</button>' +
+            '<button type="button" class="text-link" id="setup-rules-link" data-action="open-rules" data-testid="setup-rules-link">' + icon('book') + ' ' + esc(t('setup.rulesLink')) + '</button>' +
           '</section>' +
           '<section class="setup-card" aria-labelledby="setup-title">' +
             '<div class="setup-card-head">' +
-              '<span class="step-pill">' + icon('briefcase') + ' New career</span>' +
-              '<h2 id="setup-title">Set up your agency</h2>' +
-              '<p>Choose where you want to work and who you represent. You start at Season 1, Week 1.</p>' +
+              '<span class="step-pill">' + icon('briefcase') + ' ' + esc(t('setup.step')) + '</span>' +
+              '<h2 id="setup-title">' + esc(t('setup.title')) + '</h2>' +
+              '<p>' + esc(t('setup.subtitle', { season: C.START_SEASON, week: C.START_WEEK })) + '</p>' +
             '</div>' +
             '<form id="setup-form" novalidate autocomplete="off">' +
               '<div class="field">' +
-                '<label class="field-label" for="country-select">Country</label>' +
+                '<label class="field-label" for="country-select">' + esc(t('setup.country')) + '</label>' +
                 '<div class="select-wrap">' +
                   '<select id="country-select" data-testid="country-select" aria-describedby="country-preview">' + options + '</select>' + icon('chevron-down') +
                 '</div>' +
                 '<div class="country-preview" id="country-preview" data-testid="country-preview">' +
-                  '<div class="preview-top"><span class="country-code">' + country.code + '</span><div><strong>' + esc(country.name) + '</strong><p>' + esc(country.flavor) + '</p></div></div>' +
+                  '<div class="preview-top"><span class="country-code">' + esc(country.code) + '</span><div><strong>' + esc(countryName(country)) + '</strong><p>' + esc(isRu() && country.flavorRu ? country.flavorRu : country.flavor) + '</p></div></div>' +
                   '<div class="preview-leagues">' + leagueRows + '</div>' +
-                  '<p class="preview-clubs"><strong>' + totalClubs + ' clubs</strong> · ' + topClubs + ' and more</p>' +
+                  '<p class="preview-clubs"><strong>' + esc(tp('unit.clubs', totalClubs)) + '</strong> · ' + featureClubs + ' ' + esc(t('setup.andMore')) + '</p>' +
                 '</div>' +
               '</div>' +
               '<div class="field">' +
-                '<label class="field-label" for="agent-name">Agent name</label>' +
-                '<input id="agent-name" data-testid="agent-name" class="' + (ui.setup.error ? 'is-invalid' : '') + '" type="text" maxlength="' + C.AGENT_NAME_MAX + '" value="' + esc(nameValue) + '" placeholder="e.g. Alex Morgan" spellcheck="false" />' +
-                '<p class="field-error' + (ui.setup.error ? ' show' : '') + '" id="agent-name-error">' + esc(ui.setup.error) + '</p>' +
+                '<label class="field-label" for="agent-name">' + esc(t('setup.agentName')) + '</label>' +
+                '<input id="agent-name" data-testid="agent-name" class="' + (ui.setup.error ? 'is-invalid' : '') + '" type="text" maxlength="' + C.AGENT_NAME_MAX + '" value="' + esc(nameValue) + '" placeholder="' + esc(t('setup.agentPlaceholder')) + '" spellcheck="false" />' +
+                '<p class="field-error' + (ui.setup.error ? ' show' : '') + '" id="agent-name-error">' + esc(errorText) + '</p>' +
               '</div>' +
               '<div class="field">' +
-                '<div class="field-label-row"><label class="field-label" for="leagues-select">Number of leagues</label><span class="lock-chip">' + icon('lock') + ' Fixed for MVP</span></div>' +
+                '<div class="field-label-row"><label class="field-label" for="leagues-select">' + esc(t('setup.leagues')) + '</label><span class="lock-chip">' + icon('lock') + ' ' + esc(t('setup.fixed')) + '</span></div>' +
                 '<div class="select-wrap is-locked">' +
-                  '<select id="leagues-select" data-testid="leagues-select" disabled aria-describedby="leagues-hint"><option value="2" selected>2 leagues</option></select>' + icon('chevron-down') +
+                  '<select id="leagues-select" data-testid="leagues-select" disabled aria-describedby="leagues-hint"><option value="' + C.LEAGUES_COUNT + '" selected>' + esc(tp('unit.leagues', C.LEAGUES_COUNT)) + '</option></select>' + icon('chevron-down') +
                 '</div>' +
-                '<p class="field-hint" id="leagues-hint">The MVP supports 2 leagues per country: a top division and a second tier.</p>' +
+                '<p class="field-hint" id="leagues-hint">' + esc(t('setup.leaguesHint', { leagues: C.LEAGUES_COUNT, bottomTier: bottomTierLabel })) + '</p>' +
               '</div>' +
-              '<button type="submit" class="btn btn-primary btn-lg btn-block" data-testid="start-game">' + icon('arrow-right') + ' Start career</button>' +
+              '<button type="submit" class="btn btn-primary btn-lg btn-block" data-testid="start-game">' + icon('arrow-right') + ' ' + esc(t('setup.start')) + '</button>' +
             '</form>' +
-            '<p class="setup-foot">' + icon('check-circle') + ' Progress saves automatically in this browser.</p>' +
+            '<p class="setup-foot">' + icon('check-circle') + ' ' + esc(t('setup.saves')) + '</p>' +
           '</section>' +
         '</div>' +
       '</div>';
@@ -217,59 +307,64 @@
   function renderDashboard() {
     const country = E.getCountry(state);
     const leagues = E.getLeagues(state);
+    const access = E.getAccessInfo(state);
     const win = pageWindowInfo();
     const newcomers = state.search.map(function (id) { return state.players[id]; }).filter(Boolean);
     const clients = state.clients.map(function (id) { return state.players[id]; }).filter(Boolean);
-    const leagueNames = leagues.map(function (l) { return l.name; }).join(' &amp; ');
+    const unlockedLeagues = leagues.filter(function (l) { return access.unlockedTiers.indexOf(l.tier) !== -1; });
+    const leagueNames = unlockedLeagues.map(leagueName).join(' · ');
+    const countryLabel = countryName(country);
 
     app.innerHTML =
       '<header class="topbar">' +
         '<div class="topbar-inner">' +
           brand() +
           '<div class="topbar-actions">' +
-            '<button type="button" class="btn btn-ghost btn-sm topbar-btn" data-action="open-rules" data-testid="btn-rules" aria-label="Simplified transfer rules">' + icon('book') + '<span>Rules</span></button>' +
-            '<button type="button" class="btn btn-ghost btn-sm topbar-btn" data-action="new-career" data-testid="btn-new-career" aria-label="Start a new career">' + icon('refresh') + '<span>New career</span></button>' +
-            '<div class="agent-chip" data-testid="agent-chip" title="' + esc(state.agentName) + ' · ' + esc(country.name) + '">' +
+            langSwitchButton() +
+            '<button type="button" class="btn btn-ghost btn-sm topbar-btn" data-action="open-rules" data-testid="btn-rules" aria-label="' + esc(t('rules.title')) + '">' + icon('book') + '<span>' + esc(t('common.rules')) + '</span></button>' +
+            '<button type="button" class="btn btn-ghost btn-sm topbar-btn" data-action="new-career" data-testid="btn-new-career" aria-label="' + esc(t('confirm.title')) + '">' + icon('refresh') + '<span>' + esc(t('common.newCareer')) + '</span></button>' +
+            '<div class="agent-chip" data-testid="agent-chip" title="' + esc(state.agentName + ' · ' + countryLabel) + '">' +
               '<span class="agent-avatar">' + esc(initials(state.agentName)) + '</span>' +
-              '<span class="agent-chip-text"><span class="agent-chip-name" data-testid="agent-name-display">' + esc(state.agentName) + '</span><span class="agent-chip-sub">' + esc(country.name) + ' · ' + state.leagues + ' leagues</span></span>' +
+              '<span class="agent-chip-text"><span class="agent-chip-name" data-testid="agent-name-display">' + esc(state.agentName) + '</span><span class="agent-chip-sub">' + esc(countryLabel) + ' · ' + esc(tp('unit.leagues', state.leagues)) + '</span></span>' +
             '</div>' +
           '</div>' +
         '</div>' +
       '</header>' +
       '<main class="dash" data-testid="dashboard">' +
-        '<section class="hero" aria-label="Season overview">' +
+        '<section class="hero" aria-label="' + esc(t('hero.season', { n: state.season })) + '">' +
           '<div class="hero-top">' +
             '<div class="hero-cal">' +
-              '<p class="hero-eyebrow"><span class="dot-live"></span> ' + esc(country.name) + ' · ' + leagueNames + '</p>' +
-              '<h1 class="hero-title" data-testid="season-week">Season ' + state.season + ' <span class="sep">·</span> Week ' + state.week + '</h1>' +
+              '<p class="hero-eyebrow"><span class="dot-live"></span> ' + esc(countryLabel) + ' · ' + esc(leagueNames) + '</p>' +
+              '<h1 class="hero-title" data-testid="season-week">' + esc(t('hero.season', { n: state.season })) + ' <span class="sep">·</span> ' + esc(t('hero.week', { n: state.week })) + '</h1>' +
               '<div class="hero-status">' +
-                '<span class="window-pill ' + (win.open ? 'is-open' : 'is-closed') + '" data-testid="window-status" data-open="' + win.open + '">' + icon(win.open ? 'unlock' : 'lock') + ' Transfer window ' + (win.open ? 'OPEN' : 'CLOSED') + '</span>' +
-                '<span class="hero-status-text" data-testid="window-detail">' + (win.open ? esc(win.window.name) + ' · ' + esc(win.detail) : esc(win.detail)) + '</span>' +
+                '<span class="window-pill ' + (win.open ? 'is-open' : 'is-closed') + '" data-testid="window-status" data-open="' + win.open + '">' + icon(win.open ? 'unlock' : 'lock') + ' ' + esc(t(win.open ? 'window.pillOpen' : 'window.pillClosed')) + '</span>' +
+                '<span class="hero-status-text" data-testid="window-detail">' + esc(win.open ? t('hero.windowOpenDetail', { windowId: win.window.id, detail: win.detail }) : win.detail) + '</span>' +
               '</div>' +
             '</div>' +
             '<div class="hero-actions">' +
-              '<button type="button" class="btn btn-search" data-action="open-search" data-testid="btn-player-search" aria-label="Player Search, ' + newcomers.length + ' newcomers">' + icon('search') + '<span>Player Search</span>' + (newcomers.length ? '<span class="badge" data-testid="search-badge">' + newcomers.length + '</span>' : '') + '</button>' +
-              '<button type="button" class="btn btn-primary btn-next" data-action="next-week" data-testid="btn-next-week"><span class="btn-next-text"><span class="btn-next-label">Next Week</span><span class="btn-next-sub">' + esc(nextWeekPreview()) + '</span></span>' + icon('chevrons-right') + '</button>' +
+              '<button type="button" class="btn btn-search" data-action="open-search" id="btn-player-search" data-testid="btn-player-search" aria-label="' + esc(t('search.title')) + '">' + icon('search') + '<span>' + esc(t('btn.search')) + '</span>' + (newcomers.length ? '<span class="badge" data-testid="search-badge">' + newcomers.length + '</span>' : '') + '</button>' +
+              '<button type="button" class="btn btn-primary btn-next" data-action="next-week" data-testid="btn-next-week"><span class="btn-next-text"><span class="btn-next-label">' + esc(t('btn.next')) + '</span><span class="btn-next-sub">' + esc(nextWeekPreview()) + '</span></span>' + icon('chevrons-right') + '</button>' +
             '</div>' +
           '</div>' +
           renderTimeline() +
           '<div class="hero-stats">' +
-            '<div class="stat"><span class="stat-label">' + icon('users') + ' Clients</span><strong class="stat-value" data-testid="client-count">' + clients.length + '</strong></div>' +
-            '<div class="stat stat-gold"><span class="stat-label">' + icon('banknote') + ' Commission earned</span><strong class="stat-value gold" data-testid="agent-money">' + fmtMoney(state.money) + '</strong></div>' +
-            '<div class="stat"><span class="stat-label">' + icon('send') + ' Transfers brokered</span><strong class="stat-value">' + state.transfersCompleted + '</strong></div>' +
-            '<div class="stat"><span class="stat-label">' + icon('sparkles') + ' Newcomers in search</span><strong class="stat-value">' + newcomers.length + '</strong></div>' +
+            '<div class="stat"><span class="stat-label">' + icon('users') + ' ' + esc(t('stats.clients')) + '</span><strong class="stat-value" data-testid="client-count">' + clients.length + '</strong></div>' +
+            '<div class="stat stat-gold"><span class="stat-label">' + icon('banknote') + ' ' + esc(t('stats.commission')) + '</span><strong class="stat-value gold" data-testid="agent-money">' + fmtMoney(state.money) + '</strong></div>' +
+            '<div class="stat"><span class="stat-label">' + icon('send') + ' ' + esc(t('stats.transfers')) + '</span><strong class="stat-value">' + state.transfersCompleted + '</strong></div>' +
+            '<div class="stat"><span class="stat-label">' + icon('sparkles') + ' ' + esc(t('stats.newcomers')) + '</span><strong class="stat-value">' + newcomers.length + '</strong></div>' +
           '</div>' +
         '</section>' +
         '<div class="dash-grid">' +
           renderClientsCard(clients) +
           '<div class="dash-side">' +
+            renderAccessCard(leagues, access) +
             renderSearchCard(newcomers) +
             renderActivityCard() +
           '</div>' +
         '</div>' +
         '<footer class="dash-footer">' +
-          '<span>Touchline MVP · Simplified transfer rules</span>' +
-          '<button type="button" class="text-link" data-action="open-rules">' + icon('book') + ' How transfers work</button>' +
+          '<span>' + esc(t('footer.tagline')) + '</span>' +
+          '<button type="button" class="text-link" data-action="open-rules">' + icon('book') + ' ' + esc(t('footer.link')) + '</button>' +
         '</footer>' +
       '</main>';
   }
@@ -282,14 +377,15 @@
       if (win) cls += ' is-window win-' + win.id;
       if (w === state.week) cls += ' is-current';
       else if (w < state.week) cls += ' is-past';
-      ticks.push('<span class="' + cls + '" title="Week ' + w + (win ? ' · ' + win.name : '') + '"></span>');
+      const tip = t('hero.week', { n: w }) + (win ? ' · ' + windowName(win) : '');
+      ticks.push('<span class="' + cls + '" title="' + esc(tip) + '"></span>');
     }
     const labelWeeks = [1, Math.round(C.SEASON_WEEKS / 4), Math.round(C.SEASON_WEEKS / 2), Math.round(C.SEASON_WEEKS * 3 / 4), C.SEASON_WEEKS]
       .filter(function (w, i, arr) { return arr.indexOf(w) === i; });
-    const labels = labelWeeks.map(function (w) { return '<span>Wk ' + w + '</span>'; }).join('');
+    const labels = labelWeeks.map(function (w) { return '<span>' + esc(t('timeline.label', { n: w })) + '</span>'; }).join('');
     const legend = C.TRANSFER_WINDOWS.map(function (w) {
-      return '<span class="legend-item"><span class="legend-swatch win-' + w.id + '"></span>' + esc(w.name) + ' · Wk ' + w.startWeek + '–' + w.endWeek + '</span>';
-    }).join('') + '<span class="legend-item"><span class="legend-swatch current"></span>Current week</span>';
+      return '<span class="legend-item"><span class="legend-swatch win-' + w.id + '"></span>' + esc(t('timeline.window', { window: windowName(w), start: w.startWeek, end: w.endWeek })) + '</span>';
+    }).join('') + '<span class="legend-item"><span class="legend-swatch current"></span>' + esc(t('timeline.current')) + '</span>';
     return '<div class="timeline-wrap" aria-hidden="true">' +
       '<div class="timeline-track">' + ticks.join('') + '</div>' +
       '<div class="timeline-labels">' + labels + '</div>' +
@@ -297,22 +393,55 @@
     '</div>';
   }
 
+  function renderAccessCard(leagues, access) {
+    const rows = leagues.map(function (league) {
+      const open = access.unlockedTiers.indexOf(league.tier) !== -1;
+      const stateText = open
+        ? t('access.tierOpen', { tier: t('common.tier', { n: league.tier }) })
+        : t('access.tierLocked', { n: league.tier, required: E.getTierUnlockRequirement(league.tier) || 0 });
+      return '<li class="access-row ' + (open ? 'is-open' : 'is-locked') + '" data-testid="access-tier-' + league.tier + '" data-open="' + open + '">' +
+        '<span class="access-dot">' + icon(open ? 'check' : 'lock') + '</span>' +
+        '<span class="access-name">' + esc(leagueName(league)) + '</span>' +
+        '<span class="access-state">' + esc(stateText) + '</span>' +
+      '</li>';
+    }).join('');
+    let nextHtml;
+    if (access.next) {
+      const nextTierLabel = t('common.tier', { n: access.next.tier });
+      const pct = Math.min(100, Math.round((state.transfersCompleted / Math.max(1, access.next.required)) * 100));
+      nextHtml = '<div class="access-next" data-testid="access-next">' +
+        '<p>' + icon('sparkles') + ' <span>' + esc(t('access.next', { tier: nextTierLabel, remaining: tp('unit.moreTransfers', access.next.remaining) })) + '</span></p>' +
+        meter(pct, 'tier-good') +
+      '</div>';
+    } else {
+      nextHtml = '<div class="access-next is-complete" data-testid="access-next"><p>' + icon('trophy') + ' <span>' + esc(t('access.all')) + '</span></p></div>';
+    }
+    return '<section class="card access-card" aria-labelledby="access-title">' +
+      '<div class="card-head">' +
+        '<div><div class="card-title-row"><h2 id="access-title">' + esc(t('access.title')) + '</h2></div></div>' +
+        '<span class="head-icon">' + icon('trophy') + '</span>' +
+      '</div>' +
+      '<ul class="access-list">' + rows + '</ul>' +
+      nextHtml +
+    '</section>';
+  }
+
   function renderClientsCard(clients) {
     let body;
     if (!clients.length) {
       body = '<div class="empty-state" data-testid="empty-clients">' +
         '<div class="empty-art">' + icon('users') + '</div>' +
-        '<h3>No clients yet</h3>' +
-        '<p>Open Player Search, sign a free agent as your client, then send them to a club when the window is open.</p>' +
-        '<button type="button" class="btn btn-secondary btn-sm" data-action="open-search">' + icon('search') + ' Open Player Search</button>' +
+        '<h3>' + esc(t('clients.emptyTitle')) + '</h3>' +
+        '<p>' + esc(t('clients.emptyText')) + '</p>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-action="open-search">' + icon('search') + ' ' + esc(t('clients.openSearch')) + '</button>' +
       '</div>';
     } else {
       body = '<div class="client-list" data-testid="client-list">' + clients.map(renderClientRow).join('') + '</div>';
     }
     return '<section class="card clients-card" aria-labelledby="clients-title">' +
       '<div class="card-head">' +
-        '<div><div class="card-title-row"><h2 id="clients-title">Your Clients</h2><span class="count-pill">' + clients.length + '</span></div>' +
-        '<p class="card-sub">Players you represent. Send them to clubs while the transfer window is open.</p></div>' +
+        '<div><div class="card-title-row"><h2 id="clients-title">' + esc(t('clients.title')) + '</h2><span class="count-pill">' + clients.length + '</span></div>' +
+        '<p class="card-sub">' + esc(t('clients.sub')) + '</p></div>' +
         '<span class="head-icon">' + icon('briefcase') + '</span>' +
       '</div>' + body +
     '</section>';
@@ -323,34 +452,40 @@
     const elig = E.getMoveEligibility(state, p);
     let actionBtn;
     if (elig.allowed) {
-      actionBtn = '<button type="button" class="btn btn-primary btn-sm" data-action="send-to-club" data-player-id="' + p.id + '" data-testid="btn-send-' + p.id + '">' + icon('send') + ' Send to club</button>';
+      actionBtn = '<button type="button" class="btn btn-primary btn-sm" data-action="send-to-club" data-player-id="' + p.id + '" data-testid="btn-send-' + p.id + '">' + icon('send') + ' ' + esc(t('client.send')) + '</button>';
     } else if (elig.kind === 'moved') {
-      actionBtn = '<button type="button" class="btn btn-done btn-sm" disabled data-testid="btn-send-' + p.id + '" title="' + esc(elig.reason) + '">' + icon('check') + ' Moved this window</button>';
+      actionBtn = '<button type="button" class="btn btn-done btn-sm" disabled data-testid="btn-send-' + p.id + '" title="' + esc(elig.reason) + '">' + icon('check') + ' ' + esc(t('client.moved')) + '</button>';
     } else {
-      actionBtn = '<button type="button" class="btn btn-locked btn-sm" disabled data-testid="btn-send-' + p.id + '" title="' + esc(elig.reason) + '">' + icon('lock') + ' Send to club</button>';
+      actionBtn = '<button type="button" class="btn btn-locked btn-sm" disabled data-testid="btn-send-' + p.id + '" title="' + esc(elig.reason) + '">' + icon('lock') + ' ' + esc(t('client.send')) + '</button>';
     }
     let note;
-    if (elig.allowed) note = '<span class="client-action-note ok">' + icon('check') + ' Eligible to move</span>';
-    else if (elig.kind === 'moved') note = '<span class="client-action-note">' + icon('clock') + ' One move per window</span>';
-    else note = '<span class="client-action-note">' + icon('lock') + ' Window closed</span>';
+    if (elig.allowed) note = '<span class="client-action-note ok">' + icon('check') + ' ' + esc(t('client.eligible')) + '</span>';
+    else if (elig.kind === 'moved') note = '<span class="client-action-note">' + icon('clock') + ' ' + esc(t('client.oneMove')) + '</span>';
+    else note = '<span class="client-action-note">' + icon('lock') + ' ' + esc(t('client.windowClosed')) + '</span>';
 
     const clubLine = club
-      ? '<span class="club-inline">' + clubBadge(club, 'xs') + '<span class="club-inline-name">' + esc(club.name) + '</span><span class="club-inline-league">' + esc(club.leagueName) + '</span></span>'
-      : '<span class="fa-pill">Free Agent</span>';
-    const contractLine = club ? 'Ends S' + p.contract.untilSeason : 'Unattached';
+      ? '<span class="club-inline">' + clubBadge(club, 'xs') + '<span class="club-inline-name">' + esc(club.name) + '</span><span class="club-inline-league">' + esc(clubLeagueName(club)) + '</span></span>'
+      : '<span class="fa-pill">' + esc(t('common.freeAgent')) + '</span>';
+    const contractLine = club ? t('common.contractEnds', { n: p.contract.untilSeason }) : t('common.unattached');
+    const meta = t('client.meta', {
+      position: positionName(p),
+      age: tp('unit.age', p.age),
+      natCode: p.nationalityCode,
+      natName: nationalityName(p),
+    });
 
     return '<article class="client-row" data-testid="client-row-' + p.id + '">' +
-      '<button type="button" class="client-info" data-action="open-client" data-player-id="' + p.id + '" aria-label="View ' + esc(p.name) + ' details">' +
+      '<button type="button" class="client-info" data-action="open-client" data-player-id="' + p.id + '" aria-label="' + esc(t('client.viewAria', { name: p.name })) + '">' +
         ratingBadge(p.ability, 'md') +
         '<span class="client-main">' +
           '<span class="client-name-line"><span class="client-name">' + esc(p.name) + '</span>' + posPill(p) + '</span>' +
-          '<span class="client-meta">' + esc(p.positionLabel) + ' · ' + p.age + ' yrs · <span class="nat-code">' + p.nationalityCode + '</span> ' + esc(p.nationalityName) + '</span>' +
+          '<span class="client-meta">' + esc(meta) + '</span>' +
           '<span class="client-club-line">' + clubLine + '</span>' +
         '</span>' +
         '<span class="client-numbers">' +
-          '<span class="mini-stat"><span class="mini-stat-label">Value</span><span class="mini-stat-value">' + fmtMoney(p.marketValue) + '</span></span>' +
-          '<span class="mini-stat"><span class="mini-stat-label">Wage</span><span class="mini-stat-value">' + fmtWage(p.wageDemand) + '</span></span>' +
-          '<span class="mini-stat"><span class="mini-stat-label">Contract</span><span class="mini-stat-value small">' + esc(contractLine) + '</span></span>' +
+          '<span class="mini-stat"><span class="mini-stat-label">' + esc(t('common.value')) + '</span><span class="mini-stat-value">' + fmtMoney(p.marketValue) + '</span></span>' +
+          '<span class="mini-stat"><span class="mini-stat-label">' + esc(t('common.wage')) + '</span><span class="mini-stat-value">' + fmtWage(p.wageDemand) + '</span></span>' +
+          '<span class="mini-stat"><span class="mini-stat-label">' + esc(t('common.contract')) + '</span><span class="mini-stat-value small">' + esc(contractLine) + '</span></span>' +
         '</span>' +
       '</button>' +
       '<div class="client-action">' + actionBtn + note + '</div>' +
@@ -363,25 +498,32 @@
       const rows = newcomers.map(function (p) {
         return '<button type="button" class="search-mini" data-action="open-newcomer" data-player-id="' + p.id + '" data-testid="search-mini-' + p.id + '">' +
           ratingBadge(p.ability, 'sm') +
-          '<span class="search-mini-main"><span class="search-mini-name">' + esc(p.name) + '</span><span class="search-mini-meta">' + p.positionLabel + ' · ' + p.age + ' yrs · ' + p.nationalityCode + '</span></span>' +
+          '<span class="search-mini-main"><span class="search-mini-name">' + esc(p.name) + '</span><span class="search-mini-meta">' + esc(positionName(p)) + ' · ' + esc(tp('unit.age', p.age)) + ' · ' + esc(p.nationalityCode) + '</span></span>' +
           '<span class="search-mini-right"><span>' + fmtMoney(p.marketValue) + '</span>' + icon('chevron-right') + '</span>' +
         '</button>';
       }).join('');
       return '<section class="card search-card" aria-labelledby="search-card-title">' +
-        '<div class="card-head"><div><div class="card-title-row"><h2 id="search-card-title">Player Search</h2><span class="count-pill green">' + newcomers.length + ' new</span></div>' +
-        '<p class="card-sub">Free agents currently available to sign as clients.</p></div><span class="head-icon">' + icon('search') + '</span></div>' +
+        '<div class="card-head"><div><div class="card-title-row"><h2 id="search-card-title">' + esc(t('search.title')) + '</h2><span class="count-pill green">' + esc(t('search.newBadge', { n: newcomers.length })) + '</span></div>' +
+        '<p class="card-sub">' + esc(t('search.sub')) + '</p></div><span class="head-icon">' + icon('search') + '</span></div>' +
         '<div class="search-mini-list">' + rows + '</div>' +
-        '<div class="card-cta"><button type="button" class="btn btn-secondary btn-block" data-action="open-search" data-testid="btn-open-search-card">' + icon('search') + ' Open Player Search</button></div>' +
+        '<div class="card-cta"><button type="button" class="btn btn-secondary btn-block" data-action="open-search" data-testid="btn-open-search-card">' + icon('search') + ' ' + esc(t('clients.openSearch')) + '</button></div>' +
       '</section>';
     }
+    const nextLine = next
+      ? '<p class="empty-search-sub">' + esc(t('search.nextLabel')) + ' <strong>' + esc(t('search.nextArrivals', {
+        when: t('preview.base', { season: next.season, week: next.week }),
+        window: windowName(next.window),
+        inWhen: tp('unit.inWeeks', next.weeksAway),
+      })) + '</strong></p>'
+      : '';
     return '<section class="card search-card" aria-labelledby="search-card-title">' +
-      '<div class="card-head"><div><div class="card-title-row"><h2 id="search-card-title">Player Search</h2><span class="count-pill">0</span></div></div><span class="head-icon">' + icon('user-plus') + '</span></div>' +
+      '<div class="card-head"><div><div class="card-title-row"><h2 id="search-card-title">' + esc(t('search.title')) + '</h2><span class="count-pill">0</span></div></div><span class="head-icon">' + icon('user-plus') + '</span></div>' +
       '<div class="empty-search" data-testid="empty-newcomers-card">' +
         '<div class="empty-search-icon">' + icon('user-plus') + '</div>' +
-        '<p class="empty-search-title">No newcomers available until the next transfer window.</p>' +
-        (next ? '<p class="empty-search-sub">Next arrivals: <strong>Season ' + next.season + ' · Week ' + next.week + '</strong> · ' + esc(next.window.name) + ' in ' + next.weeksAway + ' week' + (next.weeksAway === 1 ? '' : 's') + '</p>' : '') +
+        '<p class="empty-search-title">' + esc(t('search.emptyCard')) + '</p>' +
+        nextLine +
       '</div>' +
-      '<div class="card-cta"><button type="button" class="btn btn-ghost btn-block btn-sm" data-action="open-search">' + icon('search') + ' Open Player Search</button></div>' +
+      '<div class="card-cta"><button type="button" class="btn btn-ghost btn-block btn-sm" data-action="open-search">' + icon('search') + ' ' + esc(t('clients.openSearch')) + '</button></div>' +
     '</section>';
   }
 
@@ -390,12 +532,12 @@
       const ic = LOG_ICONS[entry.type] || 'info';
       return '<li class="activity-item type-' + entry.type + '">' +
         '<span class="activity-dot">' + icon(ic) + '</span>' +
-        '<div class="activity-body"><p class="activity-text">' + esc(entry.text) + '</p><span class="activity-time">S' + entry.season + ' · W' + entry.week + '</span></div>' +
+        '<div class="activity-body"><p class="activity-text">' + esc(E.logText(entry)) + '</p><span class="activity-time">' + esc(t('activity.time', { season: entry.season, week: entry.week })) + '</span></div>' +
       '</li>';
     }).join('');
     return '<section class="card activity-card" aria-labelledby="activity-title">' +
-      '<div class="card-head"><div><div class="card-title-row"><h2 id="activity-title">Activity</h2></div>' +
-      '<p class="card-sub">Latest moves from your agency.</p></div><span class="head-icon">' + icon('pulse') + '</span></div>' +
+      '<div class="card-head"><div><div class="card-title-row"><h2 id="activity-title">' + esc(t('activity.title')) + '</h2></div>' +
+      '<p class="card-sub">' + esc(t('activity.sub')) + '</p></div><span class="head-icon">' + icon('pulse') + '</span></div>' +
       '<ol class="activity-list" data-testid="activity-log">' + items + '</ol>' +
     '</section>';
   }
@@ -405,8 +547,8 @@
   // ---------------------------------------------------------------------------
   function newcomerTeaser(p) {
     const gap = p.potential - p.ability;
-    const tag = gap >= 12 ? 'High ceiling' : gap >= 7 ? 'Room to grow' : p.age <= 22 ? 'Prospect' : 'Ready now';
-    return p.positionLabel + ' · ' + tag;
+    const key = gap >= 12 ? 'teaser.highCeiling' : gap >= 7 ? 'teaser.room' : p.age <= 22 ? 'teaser.prospect' : 'teaser.ready';
+    return t('teaser.meta', { teaser: t(key), value: fmtMoney(p.marketValue) });
   }
 
   function renderNewcomerCard(p) {
@@ -414,8 +556,8 @@
       ratingBadge(p.ability, 'md') +
       '<span class="newcomer-main">' +
         '<span class="newcomer-name">' + esc(p.name) + '</span>' +
-        '<span class="newcomer-meta">' + posPill(p) + ' ' + p.age + ' yrs · ' + p.nationalityCode + ' · <span class="fa-pill subtle">Free Agent</span></span>' +
-        '<span class="newcomer-teaser">' + esc(newcomerTeaser(p)) + ' · Value ' + fmtMoney(p.marketValue) + '</span>' +
+        '<span class="newcomer-meta">' + posPill(p) + ' ' + esc(tp('unit.age', p.age)) + ' · ' + esc(p.nationalityCode) + ' · <span class="fa-pill subtle">' + esc(t('common.freeAgent')) + '</span></span>' +
+        '<span class="newcomer-teaser">' + esc(newcomerTeaser(p)) + '</span>' +
       '</span>' +
       '<span class="newcomer-cta">' + icon('chevron-right') + '</span>' +
     '</button>';
@@ -429,23 +571,27 @@
     let body;
     if (newcomers.length) {
       body = '<div class="newcomer-list" data-testid="newcomer-list">' + newcomers.map(renderNewcomerCard).join('') + '</div>' +
-        '<p class="drawer-note">' + icon('info') + '<span>“Sign as client” adds a player to your agency roster. It does <strong>not</strong> place them at a club — use <strong>Send to club</strong> during an open transfer window to negotiate a move.</span></p>';
+        '<p class="drawer-note">' + icon('info') + '<span>' + t('drawer.note') + '</span></p>';
     } else {
+      const nextLine = next
+        ? '<p>' + esc(t('search.nextLabel')) + ' <strong>' + esc(t('preview.base', { season: next.season, week: next.week })) + '</strong><br>' + esc(windowName(next.window)) + ' · ' + esc(tp('unit.inWeeks', next.weeksAway)) + '</p>'
+        : '';
       body = '<div class="empty-state drawer-empty" data-testid="empty-newcomers">' +
         '<div class="empty-art">' + icon('user-plus') + '</div>' +
-        '<h3>No newcomers available until the next transfer window.</h3>' +
-        (next ? '<p>Next arrivals: <strong>Season ' + next.season + ' · Week ' + next.week + '</strong><br>' + esc(next.window.name) + ' · in ' + next.weeksAway + ' week' + (next.weeksAway === 1 ? '' : 's') + '</p>' : '') +
-        '<p class="empty-sub">Newcomers only arrive at the start of a career and on the opening week of each transfer window.</p>' +
+        '<h3>' + esc(t('search.emptyCard')) + '</h3>' +
+        nextLine +
+        '<p class="empty-sub">' + esc(t('drawer.emptySub')) + '</p>' +
       '</div>';
     }
+    const sub = newcomers.length ? tp('drawer.subtitle', newcomers.length) : t('drawer.subtitleEmpty');
     drawerRoot.innerHTML =
       '<div class="drawer-layer" data-testid="search-drawer">' +
         '<div class="scrim" data-action="close-drawer"></div>' +
         '<aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" tabindex="-1">' +
           '<header class="drawer-head">' +
-            '<div><p class="eyebrow">Scout desk</p><h2 id="drawer-title">Player Search</h2>' +
-            '<p class="drawer-sub">' + (newcomers.length ? newcomers.length + ' newcomer' + (newcomers.length === 1 ? '' : 's') + ' available to sign as agency clients.' : 'Current newcomers will appear here.') + '</p></div>' +
-            '<button type="button" class="icon-btn" data-action="close-drawer" aria-label="Close Player Search">' + icon('x') + '</button>' +
+            '<div><p class="eyebrow">' + esc(t('drawer.eyebrow')) + '</p><h2 id="drawer-title">' + esc(t('search.title')) + '</h2>' +
+            '<p class="drawer-sub">' + esc(sub) + '</p></div>' +
+            '<button type="button" class="icon-btn" data-action="close-drawer" aria-label="' + esc(t('drawer.closeAria')) + '">' + icon('x') + '</button>' +
           '</header>' +
           '<div class="drawer-body">' + body + '</div>' +
         '</aside>' +
@@ -463,33 +609,33 @@
     const elig = E.getMoveEligibility(state, p);
     const gap = p.potential - p.ability;
     const fee = E.computeAskingFee(p);
-    const abilityLabel = p.ability >= 80 ? 'Elite' : p.ability >= 70 ? 'Very good' : p.ability >= 60 ? 'Solid' : 'Developing';
+    const abilityLabel = t(p.ability >= 80 ? 'player.ratingElite' : p.ability >= 70 ? 'player.ratingVeryGood' : p.ability >= 60 ? 'player.ratingSolid' : 'player.ratingDeveloping');
 
     let footer;
     let statusStrip = '';
     if (isNewcomer) {
       footer = '<div class="modal-foot split">' +
-        '<p class="foot-note">' + icon('info') + '<span>Signing makes ' + esc(p.name) + ' your client. It does not place him at a club.</span></p>' +
+        '<p class="foot-note">' + icon('info') + '<span>' + esc(t('player.footSignNote', { player: p.name })) + '</span></p>' +
         '<div class="foot-actions">' +
-          '<button type="button" class="btn btn-ghost" data-action="skip-player" data-player-id="' + p.id + '" data-testid="btn-skip-player">' + icon('x') + ' Skip</button>' +
-          '<button type="button" class="btn btn-primary" data-action="sign-player" data-player-id="' + p.id + '" data-testid="btn-sign-player" data-autofocus>' + icon('user-plus') + ' Sign as client</button>' +
+          '<button type="button" class="btn btn-ghost" data-action="skip-player" data-player-id="' + p.id + '" data-testid="btn-skip-player">' + icon('x') + ' ' + esc(t('common.skip')) + '</button>' +
+          '<button type="button" class="btn btn-primary" data-action="sign-player" data-player-id="' + p.id + '" data-testid="btn-sign-player" data-autofocus>' + icon('user-plus') + ' ' + esc(t('player.sign')) + '</button>' +
         '</div></div>';
     } else {
       const lastMove = p.history.length ? p.history[p.history.length - 1] : null;
       let title, detail, tone;
       if (elig.allowed) {
         tone = 'ok';
-        title = 'Eligible to move';
+        title = t('player.statusEligible');
         detail = p.currentClubId
-          ? 'The window is open. Send ' + p.name + ' to a club other than ' + state.clubs[p.currentClubId].name + ' to negotiate a move.'
-          : 'Free agent and available to clubs. Choose a club to open negotiations.';
+          ? t('player.statusEligibleClub', { player: p.name, club: state.clubs[p.currentClubId].name })
+          : t('player.statusEligibleFree');
       } else if (elig.kind === 'moved') {
         tone = 'neutral';
-        title = 'Moved this window';
-        detail = (lastMove ? 'Joined ' + lastMove.toClubName + ' in Season ' + lastMove.season + ' · Week ' + lastMove.week + '. ' : '') + 'A player can make at most one transfer per window.';
+        title = t('player.statusMoved');
+        detail = (lastMove ? t('player.statusMovedLast', { player: p.name, club: lastMove.toClubName, season: lastMove.season, week: lastMove.week }) : '') + t('player.statusMovedRule');
       } else {
         tone = 'neutral';
-        title = 'Transfers locked';
+        title = t('player.statusLocked');
         detail = elig.reason;
       }
       const statusIcon = tone === 'ok' ? 'check-circle' : elig.kind === 'moved' ? 'clock' : 'lock';
@@ -498,60 +644,63 @@
         '<div><strong>' + esc(title) + '</strong><span>' + esc(detail) + '</span></div>' +
       '</div>';
       const actionBtn = elig.allowed
-        ? '<button type="button" class="btn btn-primary" data-action="send-to-club-modal" data-player-id="' + p.id + '" data-testid="btn-modal-send" data-autofocus>' + icon('send') + ' Send to club</button>'
-        : '<button type="button" class="btn btn-locked" disabled data-testid="btn-modal-send" title="' + esc(elig.reason) + '">' + icon('lock') + ' Send to club</button>';
+        ? '<button type="button" class="btn btn-primary" data-action="send-to-club-modal" data-player-id="' + p.id + '" data-testid="btn-modal-send" data-autofocus>' + icon('send') + ' ' + esc(t('client.send')) + '</button>'
+        : '<button type="button" class="btn btn-locked" disabled data-testid="btn-modal-send" title="' + esc(elig.reason) + '">' + icon('lock') + ' ' + esc(t('client.send')) + '</button>';
       footer = '<div class="modal-foot split">' +
-        '<p class="foot-note">' + icon(elig.allowed ? 'check-circle' : 'info') + '<span>' + esc(elig.allowed ? 'Window open — ' + p.name + ' can be offered to clubs.' : elig.reason) + '</span></p>' +
+        '<p class="foot-note">' + icon(elig.allowed ? 'check-circle' : 'info') + '<span>' + esc(elig.allowed ? t('player.footAllowed', { player: p.name }) : elig.reason) + '</span></p>' +
         '<div class="foot-actions">' +
-          '<button type="button" class="btn btn-ghost" data-action="close-modal" data-testid="btn-close-player">Close</button>' +
+          '<button type="button" class="btn btn-ghost" data-action="close-modal" data-testid="btn-close-player">' + esc(t('common.close')) + '</button>' +
           actionBtn +
         '</div></div>';
     }
 
     const clubFact = club
-      ? '<span class="fact-club">' + clubBadge(club, 'xs') + ' ' + esc(club.name) + ' <em>' + esc(club.leagueName) + '</em></span>'
-      : '<span class="fa-pill">Free Agent</span>';
+      ? '<span class="fact-club">' + clubBadge(club, 'xs') + ' ' + esc(club.name) + ' <em>' + esc(clubLeagueName(club)) + '</em></span>'
+      : '<span class="fa-pill">' + esc(t('common.freeAgent')) + '</span>';
     const contractFact = club
-      ? 'Under contract until end of Season ' + p.contract.untilSeason + ' · ' + fmtWage(p.contract.wage)
-      : 'Free Agent — unattached';
+      ? t('player.contractUntil', { season: p.contract.untilSeason, wage: fmtWage(p.contract.wage) })
+      : t('player.freeUnattached');
+    const eyebrow = isNewcomer
+      ? t('player.eyebrowNewcomer')
+      : t('player.eyebrowClient', { where: club ? clubLeagueName(club) : t('common.freeAgent') });
 
     const body =
       '<div class="player-hero-top">' +
         '<div class="player-id">' +
           ratingBadge(p.ability, 'xl') +
           '<div class="player-id-text">' +
-            '<p class="eyebrow">' + (isNewcomer ? 'Newcomer · Free agent' : 'Client · ' + (club ? esc(club.leagueName) : 'Free Agent')) + '</p>' +
+            '<p class="eyebrow">' + esc(eyebrow) + '</p>' +
             '<h2 id="modal-title" data-testid="player-modal-name">' + esc(p.name) + '</h2>' +
             '<div class="player-meta">' +
-              '<span class="pos-label">' + posPill(p) + ' ' + esc(p.positionLabel) + '</span>' +
-              '<span class="meta-dot">' + p.age + ' yrs</span>' +
-              '<span class="meta-dot"><span class="nat-code">' + p.nationalityCode + '</span> ' + esc(p.nationalityName) + '</span>' +
+              '<span class="pos-label">' + posPill(p) + ' ' + esc(positionName(p)) + '</span>' +
+              '<span class="meta-dot">' + esc(tp('unit.age', p.age)) + '</span>' +
+              '<span class="meta-dot"><span class="nat-code">' + esc(p.nationalityCode) + '</span> ' + esc(nationalityName(p)) + '</span>' +
             '</div>' +
           '</div>' +
         '</div>' +
       '</div>' +
       '<div class="player-facts">' +
-        '<div class="fact"><span class="fact-label">Current club</span><span class="fact-value">' + clubFact + '</span></div>' +
-        '<div class="fact"><span class="fact-label">Contract status</span><span class="fact-value" data-testid="player-contract">' + esc(contractFact) + '</span></div>' +
+        '<div class="fact"><span class="fact-label">' + esc(t('player.currentClub')) + '</span><span class="fact-value">' + clubFact + '</span></div>' +
+        '<div class="fact"><span class="fact-label">' + esc(t('player.contractStatus')) + '</span><span class="fact-value" data-testid="player-contract">' + esc(contractFact) + '</span></div>' +
       '</div>' +
       '<div class="stat-grid">' +
-        '<div class="stat-tile"><span class="stat-tile-label">Ability <em>' + abilityLabel + '</em></span><span class="stat-tile-value">' + p.ability + '</span>' + meter(p.ability, 'tier-' + (p.ability >= 78 ? 'elite' : p.ability >= 68 ? 'great' : p.ability >= 58 ? 'good' : 'base')) + '</div>' +
-        '<div class="stat-tile"><span class="stat-tile-label">Potential</span><span class="stat-tile-value">' + p.potential + '</span>' + meter(p.potential, 'tier-great') + '<span class="stat-tile-sub">' + (gap > 0 ? '+' + gap + ' growth room' : 'At ceiling') + '</span></div>' +
-        '<div class="stat-tile"><span class="stat-tile-label">Fitness</span><span class="stat-tile-value">' + p.fitness + '<small>/100</small></span>' + meter(p.fitness, 'tier-good') + '<span class="stat-tile-sub">' + (p.fitness >= 96 ? 'Match sharp' : p.fitness >= 90 ? 'Good condition' : 'Building minutes') + '</span></div>' +
-        '<div class="stat-tile"><span class="stat-tile-label">Market value</span><span class="stat-tile-value">' + fmtMoney(p.marketValue) + '</span><span class="stat-tile-sub">Open market estimate</span></div>' +
-        '<div class="stat-tile"><span class="stat-tile-label">Wage demand</span><span class="stat-tile-value">' + fmtMoney(p.wageDemand) + '<small>/wk</small></span><span class="stat-tile-sub">Weekly wage ask</span></div>' +
-        '<div class="stat-tile gold"><span class="stat-tile-label">Asking fee</span><span class="stat-tile-value">' + fmtMoney(fee) + '</span><span class="stat-tile-sub">' + (club ? 'Transfer fee to the club' : 'Signing-on fee as free agent') + '</span></div>' +
+        '<div class="stat-tile"><span class="stat-tile-label">' + esc(t('player.ability')) + ' <em>' + esc(abilityLabel) + '</em></span><span class="stat-tile-value">' + p.ability + '</span>' + meter(p.ability, 'tier-' + (p.ability >= 78 ? 'elite' : p.ability >= 68 ? 'great' : p.ability >= 58 ? 'good' : 'base')) + '</div>' +
+        '<div class="stat-tile"><span class="stat-tile-label">' + esc(t('player.potential')) + '</span><span class="stat-tile-value">' + p.potential + '</span>' + meter(p.potential, 'tier-great') + '<span class="stat-tile-sub">' + esc(gap > 0 ? t('player.growthRoom', { gap: gap }) : t('player.atCeiling')) + '</span></div>' +
+        '<div class="stat-tile"><span class="stat-tile-label">' + esc(t('player.fitness')) + '</span><span class="stat-tile-value">' + p.fitness + '<small>/100</small></span>' + meter(p.fitness, 'tier-good') + '<span class="stat-tile-sub">' + esc(p.fitness >= 96 ? t('player.matchSharp') : p.fitness >= 90 ? t('player.goodCondition') : t('player.building')) + '</span></div>' +
+        '<div class="stat-tile"><span class="stat-tile-label">' + esc(t('player.marketValue')) + '</span><span class="stat-tile-value">' + fmtMoney(p.marketValue) + '</span><span class="stat-tile-sub">' + esc(t('player.marketValueSub')) + '</span></div>' +
+        '<div class="stat-tile"><span class="stat-tile-label">' + esc(t('player.wageDemand')) + '</span><span class="stat-tile-value">' + fmtMoney(p.wageDemand) + '<small>' + esc(t('common.perWeek')) + '</small></span><span class="stat-tile-sub">' + esc(t('player.wageAskSub')) + '</span></div>' +
+        '<div class="stat-tile gold"><span class="stat-tile-label">' + esc(t('player.askingFee')) + '</span><span class="stat-tile-value">' + fmtMoney(fee) + '</span><span class="stat-tile-sub">' + esc(club ? t('player.askFeeClub') : t('player.askFeeFree')) + '</span></div>' +
       '</div>' +
       '<div class="scout-box">' +
-        '<div class="scout-head">' + icon('clipboard') + ' Scouting summary</div>' +
-        '<p data-testid="player-scouting">' + esc(p.scouting) + '</p>' +
+        '<div class="scout-head">' + icon('clipboard') + ' ' + esc(t('player.scoutHead')) + '</div>' +
+        '<p data-testid="player-scouting">' + esc(playerScouting(p)) + '</p>' +
       '</div>' +
       statusStrip;
 
     return '<div class="modal-layer" data-testid="modal-layer">' +
       '<div class="scrim" data-action="close-modal"></div>' +
       '<div class="modal-card player-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1" data-modal-type="player" data-testid="player-modal">' +
-        '<button type="button" class="icon-btn modal-x" data-action="close-modal" aria-label="Close player details">' + icon('x') + '</button>' +
+        '<button type="button" class="icon-btn modal-x" data-action="close-modal" aria-label="' + esc(t('player.closeAria')) + '">' + icon('x') + '</button>' +
         '<div class="modal-body">' + body + '</div>' +
         footer +
       '</div>' +
@@ -561,18 +710,24 @@
   function renderClubRow(club, p, fee, wage, rejection, isCurrent) {
     const need = E.getSquadNeed(club, p.group);
     const room = E.getWageRoom(club);
-    const groups = C.PLAYER.GROUPS;
     const needTone = need.level === 'High' ? 'need-high' : need.level === 'Medium' ? 'need-med' : 'need-low';
     const warnings = [];
-    if (club.squadSize >= C.SQUAD.MAX_SIZE) warnings.push('Squad full');
-    if (fee > club.transferBudget) warnings.push('Fee above budget');
-    if (wage > room) warnings.push('Wage room short');
+    if (club.squadSize >= C.SQUAD.MAX_SIZE) warnings.push(t('nego.warnSquad'));
+    if (fee > club.transferBudget) warnings.push(t('nego.warnFee'));
+    if (wage > room) warnings.push(t('nego.warnWage'));
     const rejected = !!rejection;
 
     let actionHtml;
-    if (isCurrent) actionHtml = '<span class="club-status-tag">Current club</span>';
-    else if (rejected) actionHtml = '<button type="button" class="btn btn-rejected btn-sm" disabled data-testid="btn-propose-' + club.id + '">' + icon('x') + ' Rejected</button>';
-    else actionHtml = '<button type="button" class="btn btn-primary btn-sm" data-action="propose-move" data-club-id="' + club.id + '" data-testid="btn-propose-' + club.id + '">' + icon('send') + ' Propose move</button>';
+    if (isCurrent) actionHtml = '<span class="club-status-tag">' + esc(t('nego.currentClub')) + '</span>';
+    else if (rejected) actionHtml = '<button type="button" class="btn btn-rejected btn-sm" disabled data-testid="btn-propose-' + club.id + '">' + icon('x') + ' ' + esc(t('nego.rejected')) + '</button>';
+    else actionHtml = '<button type="button" class="btn btn-primary btn-sm" data-action="propose-move" data-club-id="' + club.id + '" data-testid="btn-propose-' + club.id + '">' + icon('send') + ' ' + esc(t('nego.propose')) + '</button>';
+
+    const needText = t('nego.need', {
+      level: t('need.' + need.level.toLowerCase()),
+      count: need.count,
+      group: tp('group.' + p.group, need.count),
+      target: need.target,
+    });
 
     return '<article class="club-row' + (rejected ? ' is-rejected' : '') + (isCurrent ? ' is-current' : '') + '" data-testid="club-row-' + club.id + '">' +
       '<div class="club-row-top">' +
@@ -581,20 +736,20 @@
           '<div class="club-row-title">' +
             '<strong class="club-name">' + esc(club.name) + '</strong>' +
             '<div class="club-row-tags">' +
-              '<span class="prestige-tag">' + icon('star') + ' Prestige ' + club.prestige + '</span>' +
-              '<span class="need-tag ' + needTone + '">Need: ' + need.level + ' · ' + need.count + ' ' + groups[p.group].plural + ' (target ' + need.target + ')</span>' +
+              '<span class="prestige-tag">' + icon('star') + ' ' + esc(t('nego.prestige', { n: club.prestige })) + '</span>' +
+              '<span class="need-tag ' + needTone + '">' + esc(needText) + '</span>' +
             '</div>' +
           '</div>' +
         '</div>' +
         '<div class="club-row-stats">' +
-          '<span class="club-stat"><span class="club-stat-label">Budget</span><span class="club-stat-value' + (fee > club.transferBudget ? ' neg' : '') + '">' + fmtMoney(club.transferBudget) + '</span></span>' +
-          '<span class="club-stat"><span class="club-stat-label">Wage room</span><span class="club-stat-value' + (wage > room ? ' neg' : '') + '">' + fmtMoney(room) + '<small>/wk</small></span></span>' +
-          '<span class="club-stat"><span class="club-stat-label">Squad</span><span class="club-stat-value' + (club.squadSize >= C.SQUAD.MAX_SIZE ? ' neg' : '') + '">' + club.squadSize + '/' + C.SQUAD.MAX_SIZE + '</span></span>' +
+          '<span class="club-stat"><span class="club-stat-label">' + esc(t('nego.budget')) + '</span><span class="club-stat-value' + (fee > club.transferBudget ? ' neg' : '') + '">' + fmtMoney(club.transferBudget) + '</span></span>' +
+          '<span class="club-stat"><span class="club-stat-label">' + esc(t('nego.wageRoom')) + '</span><span class="club-stat-value' + (wage > room ? ' neg' : '') + '">' + fmtMoney(room) + '<small>' + esc(t('common.perWeek')) + '</small></span></span>' +
+          '<span class="club-stat"><span class="club-stat-label">' + esc(t('nego.squad')) + '</span><span class="club-stat-value' + (club.squadSize >= C.SQUAD.MAX_SIZE ? ' neg' : '') + '">' + club.squadSize + '/' + C.SQUAD.MAX_SIZE + '</span></span>' +
         '</div>' +
         '<div class="club-row-action">' + actionHtml + '</div>' +
       '</div>' +
-      (warnings.length && !rejected ? '<div class="club-warnings">' + warnings.map(function (w) { return '<span class="warn-chip">' + icon('alert') + ' ' + w + '</span>'; }).join('') + '</div>' : '') +
-      (rejected ? '<div class="club-reject-reason">' + icon('x-circle') + '<div><strong>Talks ended this window</strong><span>' + esc(rejection.reason) + '</span></div></div>' : '') +
+      (warnings.length && !rejected ? '<div class="club-warnings">' + warnings.map(function (w) { return '<span class="warn-chip">' + icon('alert') + ' ' + esc(w) + '</span>'; }).join('') + '</div>' : '') +
+      (rejected ? '<div class="club-reject-reason">' + icon('x-circle') + '<div><strong>' + esc(t('nego.talksEnded')) + '</strong><span>' + esc(rejectionText(rejection)) + '</span></div></div>' : '') +
     '</article>';
   }
 
@@ -605,22 +760,30 @@
 
     if (result && result.accepted) {
       const club = state.clubs[result.toClubId];
+      const unlockedNote = result.unlockedTiers && result.unlockedTiers.length
+        ? '<div class="success-unlock" data-testid="transfer-unlock">' + icon('unlock') + '<span>' + esc(t('success.unlocked', { tier: unlockTiersLabel(result.unlockedTiers) })) + '</span></div>'
+        : '';
       return '<div class="modal-layer" data-testid="modal-layer">' +
         '<div class="scrim" data-action="close-modal"></div>' +
         '<div class="modal-card success-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1" data-modal-type="negotiation" data-testid="negotiation-modal">' +
           '<div class="modal-body success-body" data-testid="transfer-success">' +
             '<div class="success-burst">' + icon('check') + '</div>' +
-            '<p class="eyebrow">Transfer agreed</p>' +
-            '<h2 id="modal-title">Deal done!</h2>' +
-            '<p class="success-lead">' + clubBadge(club, 'md') + '<span><strong>' + esc(result.playerName) + '</strong> has joined <strong>' + esc(result.toClubName) + '</strong>.</span></p>' +
+            '<p class="eyebrow">' + esc(t('success.eyebrow')) + '</p>' +
+            '<h2 id="modal-title">' + esc(t('success.title')) + '</h2>' +
+            '<p class="success-lead">' + clubBadge(club, 'md') + '<span>' + t('success.lead', { player: esc(result.playerName), club: esc(result.toClubName) }) + '</span></p>' +
             '<div class="success-grid">' +
-              '<div><span>' + (result.fromClubId ? 'Transfer fee' : 'Signing-on fee') + '</span><strong>' + fmtMoney(result.fee) + '</strong></div>' +
-              '<div><span>Weekly wage</span><strong>' + fmtWage(result.wage) + '</strong></div>' +
-              '<div class="highlight"><span>Your commission (' + Math.round(C.MONEY.COMMISSION_RATE * 100) + '%)</span><strong data-testid="transfer-commission">+' + fmtMoney(result.commission) + '</strong></div>' +
-              '<div><span>Contract until</span><strong>End of Season ' + result.contractUntil + '</strong></div>' +
+              '<div><span>' + esc(t(result.fromClubId ? 'success.fee' : 'success.signingFee')) + '</span><strong>' + fmtMoney(result.fee) + '</strong></div>' +
+              '<div><span>' + esc(t('success.wage')) + '</span><strong>' + fmtWage(result.wage) + '</strong></div>' +
+              '<div class="highlight"><span>' + esc(t('success.commission', { rate: Math.round(C.MONEY.COMMISSION_RATE * 100) })) + '</span><strong data-testid="transfer-commission">+' + fmtMoney(result.commission) + '</strong></div>' +
+              '<div><span>' + esc(t('success.contract')) + '</span><strong>' + esc(t('success.contractValue', { season: result.contractUntil })) + '</strong></div>' +
             '</div>' +
-            '<p class="success-note">' + icon('info') + '<span>' + esc(result.playerName) + ' has moved from ' + (result.fromClubName ? esc(result.fromClubName) : 'free agency') + ' to ' + esc(result.toClubName) + '. The commission has been added to your balance. One move per player per window.</span></p>' +
-            '<button type="button" class="btn btn-primary btn-lg btn-block" data-action="close-modal" data-testid="btn-transfer-done" data-autofocus>Done</button>' +
+            unlockedNote +
+            '<p class="success-note">' + icon('info') + '<span>' + esc(t(result.fromClubId ? 'success.noteFrom' : 'success.noteFree', {
+              player: result.playerName,
+              from: result.fromClubName || '',
+              to: result.toClubName,
+            })) + '</span></p>' +
+            '<button type="button" class="btn btn-primary btn-lg btn-block" data-action="close-modal" data-testid="btn-transfer-done" data-autofocus>' + esc(t('success.done')) + '</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -636,17 +799,36 @@
 
     let banner = '';
     if (modal.banner && modal.banner.type === 'rejected') {
+      const bannerSub = p.currentClubId
+        ? t('nego.bannerStays', { player: p.name, club: state.clubs[p.currentClubId].name })
+        : t('nego.bannerFree', { player: p.name });
       banner = '<div class="neg-banner rejected" role="alert" data-testid="negotiation-result">' +
         '<span class="banner-icon">' + icon('x-circle') + '</span>' +
-        '<div><strong>Move rejected by ' + esc(modal.banner.clubName) + '</strong>' +
+        '<div><strong>' + esc(t('nego.bannerTitle', { club: modal.banner.clubName })) + '</strong>' +
         '<p data-testid="rejection-reason">' + esc(modal.banner.reason) + '</p>' +
-        '<span class="banner-sub">No transfer was completed. ' + esc(p.name) + ' ' + (p.currentClubId ? 'stays at ' + esc(state.clubs[p.currentClubId].name) : 'remains a free agent') + '.</span></div>' +
+        '<span class="banner-sub">' + esc(bannerSub) + '</span></div>' +
       '</div>';
     }
 
-    const groups = leagues.map(function (league) {
-      return '<div class="club-group">' +
-        '<div class="club-group-head"><span class="tier-tag">Tier ' + league.tier + '</span><h3>' + esc(league.name) + '</h3><span class="group-count">' + league.clubs.length + ' clubs</span></div>' +
+    const orderedLeagues = leagues.slice().sort(function (a, b) {
+      const ua = E.isTierUnlocked(state, a.tier) ? 0 : 1;
+      const ub = E.isTierUnlocked(state, b.tier) ? 0 : 1;
+      if (ua !== ub) return ua - ub;
+      return a.tier - b.tier;
+    });
+
+    const groups = orderedLeagues.map(function (league) {
+      const groupHead = '<div class="club-group-head"><span class="tier-tag">' + esc(t('common.tier', { n: league.tier })) + '</span><h3>' + esc(leagueName(league)) + '</h3><span class="group-count">' + esc(tp('unit.clubs', league.clubs.length)) + '</span></div>';
+      if (!E.isTierUnlocked(state, league.tier)) {
+        const required = E.getTierUnlockRequirement(league.tier) || 0;
+        return '<div class="club-group is-locked" data-testid="locked-league-' + league.id + '">' + groupHead +
+          '<div class="locked-league-panel">' +
+            '<span class="locked-league-icon">' + icon('lock') + '</span>' +
+            '<div><strong>' + esc(t('nego.lockedTitle')) + '</strong><p>' + esc(t('nego.lockedText', { required: required, count: required, remaining: Math.max(0, required - state.transfersCompleted) })) + '</p></div>' +
+          '</div>' +
+        '</div>';
+      }
+      return '<div class="club-group">' + groupHead +
         '<div class="club-list">' + league.clubs.map(function (club) {
           return renderClubRow(club, p, fee, wage, rejectedFor[club.id], club.id === p.currentClubId);
         }).join('') + '</div>' +
@@ -656,61 +838,78 @@
     return '<div class="modal-layer" data-testid="modal-layer">' +
       '<div class="scrim" data-action="close-modal"></div>' +
       '<div class="modal-card negotiation-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1" data-modal-type="negotiation" data-testid="negotiation-modal">' +
-        '<button type="button" class="icon-btn modal-x" data-action="close-modal" aria-label="Close negotiation">' + icon('x') + '</button>' +
+        '<button type="button" class="icon-btn modal-x" data-action="close-modal" aria-label="' + esc(t('nego.closeAria')) + '">' + icon('x') + '</button>' +
         '<div class="modal-body">' +
-          '<p class="eyebrow">Send to club</p>' +
-          '<h2 id="modal-title">Negotiate a move</h2>' +
-          '<p class="neg-sub">Choose a club for <strong>' + esc(p.name) + '</strong>. Each club weighs its budget, squad need, the player\'s ability and the deal terms — and the player must agree to the move.</p>' +
+          '<p class="eyebrow">' + esc(t('client.send')) + '</p>' +
+          '<h2 id="modal-title">' + esc(t('nego.title')) + '</h2>' +
+          '<p class="neg-sub">' + esc(t('nego.sub', { player: p.name })) + '</p>' +
           '<div class="neg-player">' +
             ratingBadge(p.ability, 'md') +
-            '<div class="neg-player-main"><strong>' + esc(p.name) + '</strong><span>' + esc(p.positionLabel) + ' · ' + p.age + ' yrs · ' + esc(p.nationalityName) + ' · ' + (p.currentClubId ? esc(state.clubs[p.currentClubId].name) : 'Free Agent') + '</span></div>' +
+            '<div class="neg-player-main"><strong>' + esc(p.name) + '</strong><span>' + esc(positionName(p)) + ' · ' + esc(tp('unit.age', p.age)) + ' · ' + esc(nationalityName(p)) + ' · ' + esc(p.currentClubId ? state.clubs[p.currentClubId].name : t('common.freeAgent')) + '</span></div>' +
             '<div class="neg-terms">' +
-              '<div><span>Asking fee</span><strong>' + fmtMoney(fee) + '</strong></div>' +
-              '<div><span>Wage demand</span><strong>' + fmtWage(wage) + '</strong></div>' +
-              '<div><span>Your commission</span><strong class="gold">' + fmtMoney(commission) + '</strong></div>' +
+              '<div><span>' + esc(t('nego.askingFee')) + '</span><strong>' + fmtMoney(fee) + '</strong></div>' +
+              '<div><span>' + esc(t('nego.wageDemand')) + '</span><strong>' + fmtWage(wage) + '</strong></div>' +
+              '<div><span>' + esc(t('nego.yourCommission')) + '</span><strong class="gold">' + fmtMoney(commission) + '</strong></div>' +
             '</div>' +
           '</div>' +
           banner +
-          '<div class="rules-chip">' + icon('info') + '<span><strong>Simplified transfer rules:</strong> one move per player per window; the player and club must both consent; the club needs budget, wage room and squad space; a rejected club ends talks for this player this window.</span></div>' +
+          '<div class="rules-chip">' + icon('info') + '<span><strong>' + esc(t('nego.rulesStrong')) + '</strong> ' + esc(t('nego.rulesText')) + '</span></div>' +
           groups +
         '</div>' +
         '<div class="modal-foot">' +
-          '<p class="foot-note">' + icon(win.open ? 'check-circle' : 'lock') + '<span>' + esc(win.open ? win.window.name + ' is open — ' + win.detail + '.' : 'The transfer window is closed.') + '</span></p>' +
-          '<button type="button" class="btn btn-dark" data-action="close-modal">Close</button>' +
+          '<p class="foot-note">' + icon(win.open ? 'check-circle' : 'lock') + '<span>' + esc(win.open ? t('nego.footOpen', { window: windowName(win.window), detail: win.detail }) : t('nego.footClosed')) + '</span></p>' +
+          '<button type="button" class="btn btn-dark" data-action="close-modal">' + esc(t('common.close')) + '</button>' +
         '</div>' +
       '</div>' +
     '</div>';
   }
 
+  function unlockedTiersRuleText() {
+    const unlocks = C.AGENT.TIER_UNLOCKS.slice().sort(function (a, b) { return a.transfers - b.transfers; });
+    return unlocks.map(function (u) {
+      return t('common.tier', { n: u.tier }) + ' (' + tp('unit.transfers', u.transfers) + ')';
+    }).join(', ');
+  }
+
   function rulesModalHTML() {
     const wins = C.TRANSFER_WINDOWS.map(function (w) {
-      return '<li><strong>' + esc(w.name) + ':</strong> Weeks ' + w.startWeek + '–' + w.endWeek + ' (transfers enabled)</li>';
+      return '<li>' + esc(t('rules.windowItem', { window: windowName(w), start: w.startWeek, end: w.endWeek })) + '</li>';
     }).join('');
     const rules = [
-      ['Sign clients, not transfers', 'Free-agent newcomers appear in Player Search. “Sign as client” adds a player to your agency roster — it does not register them to a club.'],
-      ['Newcomers arrive on a schedule', 'Exactly ' + C.NEWCOMERS_PER_WINDOW + ' new free agents appear at career start and on the opening week of each transfer window. Nobody new arrives at any other time.'],
-      ['Only move players in an open window', 'A player can only move during an open transfer window. Transfers are disabled while the window is closed.'],
-      ['The player must consent', 'A player can decline a move that does not match their ambition, even if the club is interested.'],
-      ['The club must consent', 'The club weighs its transfer budget, wage room, squad space, squad need, the player\'s ability and the fee/wage — plus a random negotiation factor.'],
-      ['One move per player per window', 'Once a player completes a transfer, they cannot move again until a later transfer window.'],
-      ['One club at a time', 'A player cannot be registered to two clubs at once. Moving from a club removes them from that squad and adds them to the new one.'],
-      ['Commission', 'On a completed move the agency earns ' + Math.round(C.MONEY.COMMISSION_RATE * 100) + '% of the agreed fee. Free agents command a signing-on fee of ' + Math.round(C.MONEY.FREE_AGENT_FEE_FACTOR * 100) + '% of market value; contracted players cost their full market value.'],
+      { title: t('rules.1.title'), text: t('rules.1.text') },
+      { title: t('rules.2.title'), text: t('rules.2.text', { count: C.NEWCOMERS_PER_WINDOW }) },
+      { title: t('rules.3.title'), text: t('rules.3.text') },
+      { title: t('rules.4.title'), text: t('rules.4.text') },
+      { title: t('rules.5.title'), text: t('rules.5.text') },
+      { title: t('rules.6.title'), text: t('rules.6.text') },
+      { title: t('rules.7.title'), text: t('rules.7.text') },
+      { title: t('rules.8.title'), text: t('rules.8.text', { tiers: unlockedTiersRuleText() }) },
+      { title: t('rules.9.title'), text: t('rules.9.text', {
+        rate: Math.round(C.MONEY.COMMISSION_RATE * 100),
+        free: Math.round(C.MONEY.FREE_AGENT_FEE_FACTOR * 100),
+      }) },
     ].map(function (r, i) {
-      return '<li><span class="rule-num">' + (i + 1) + '</span><div><strong>' + r[0] + '</strong><p>' + r[1] + '</p></div></li>';
+      return '<li><span class="rule-num">' + (i + 1) + '</span><div><strong>' + esc(r.title) + '</strong><p>' + esc(r.text) + '</p></div></li>';
     }).join('');
+    const foot = t('rules.foot', {
+      weeks: C.SEASON_WEEKS,
+      last: C.SEASON_WEEKS,
+      start: C.START_WEEK,
+      window: windowName(C.TRANSFER_WINDOWS[0]),
+    });
 
     return '<div class="modal-layer" data-testid="modal-layer">' +
       '<div class="scrim" data-action="close-modal"></div>' +
       '<div class="modal-card rules-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1" data-modal-type="rules" data-testid="rules-modal">' +
-        '<button type="button" class="icon-btn modal-x" data-action="close-modal" aria-label="Close rules">' + icon('x') + '</button>' +
+        '<button type="button" class="icon-btn modal-x" data-action="close-modal" aria-label="' + esc(t('rules.closeAria')) + '">' + icon('x') + '</button>' +
         '<div class="modal-body">' +
-          '<p class="eyebrow">How it works</p>' +
-          '<h2 id="modal-title">Simplified transfer rules</h2>' +
-          '<p class="rules-lead">This MVP uses a simplified version of real-world transfer rules. No loans, international clearance, release clauses or complex contract law.</p>' +
+          '<p class="eyebrow">' + esc(t('rules.eyebrow')) + '</p>' +
+          '<h2 id="modal-title">' + esc(t('rules.title')) + '</h2>' +
+          '<p class="rules-lead">' + esc(t('rules.lead')) + '</p>' +
           '<ol class="rules-list">' + rules + '</ol>' +
-          '<div class="rules-windows"><strong>Transfer windows (each season lasts ' + C.SEASON_WEEKS + ' weeks)</strong><ul>' + wins + '</ul><p>Rejected clubs end talks for that player for the rest of the window — you can still try another club.</p></div>' +
+          '<div class="rules-windows"><strong>' + esc(t('rules.windowsTitle', { weeks: C.SEASON_WEEKS })) + '</strong><ul>' + wins + '</ul><p>' + esc(t('rules.windowsNote')) + '</p></div>' +
         '</div>' +
-        '<div class="modal-foot"><p class="foot-note">' + icon('info') + '<span>Each season is ' + C.SEASON_WEEKS + ' weeks long. When Week ' + C.SEASON_WEEKS + ' ends, the next season starts at Week ' + C.START_WEEK + ' and the ' + esc(C.TRANSFER_WINDOWS[0].name) + ' reopens.</span></p><button type="button" class="btn btn-primary" data-action="close-modal" data-autofocus>Got it</button></div>' +
+        '<div class="modal-foot"><p class="foot-note">' + icon('info') + '<span>' + esc(foot) + '</span></p><button type="button" class="btn btn-primary" data-action="close-modal" data-autofocus>' + esc(t('rules.gotIt')) + '</button></div>' +
       '</div>' +
     '</div>';
   }
@@ -719,22 +918,22 @@
     return '<div class="modal-layer" data-testid="modal-layer">' +
       '<div class="scrim" data-action="close-modal"></div>' +
       '<div class="modal-card confirm-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1" data-modal-type="new-career" data-testid="new-career-modal">' +
-        '<button type="button" class="icon-btn modal-x" data-action="close-modal" aria-label="Close">' + icon('x') + '</button>' +
+        '<button type="button" class="icon-btn modal-x" data-action="close-modal" aria-label="' + esc(t('confirm.closeAria')) + '">' + icon('x') + '</button>' +
         '<div class="modal-body confirm-body">' +
           '<div class="confirm-art">' + icon('refresh') + '</div>' +
-          '<h2 id="modal-title">Start a new career?</h2>' +
-          '<p>This will discard your current agency, clients, transfers and commission, and return you to the setup screen.</p>' +
+          '<h2 id="modal-title">' + esc(t('confirm.title')) + '</h2>' +
+          '<p>' + esc(t('confirm.body')) + '</p>' +
         '</div>' +
         '<div class="modal-foot confirm-foot">' +
-          '<button type="button" class="btn btn-dark" data-action="close-modal">Cancel</button>' +
-          '<button type="button" class="btn btn-danger" data-action="confirm-new-career" data-testid="confirm-new-career" data-autofocus>Start new career</button>' +
+          '<button type="button" class="btn btn-dark" data-action="close-modal">' + esc(t('common.cancel')) + '</button>' +
+          '<button type="button" class="btn btn-danger" data-action="confirm-new-career" data-testid="confirm-new-career" data-autofocus>' + esc(t('confirm.start')) + '</button>' +
         '</div>' +
       '</div>' +
     '</div>';
   }
 
   function renderModal() {
-    if (!ui.modal || !state) {
+    if (!ui.modal || (!state && ui.modal.type !== 'rules')) {
       modalRoot.innerHTML = '';
       ui.modalKey = null;
       return;
@@ -742,17 +941,18 @@
     let html = '';
     let key = '';
     const modal = ui.modal;
+    const langKey = I18N.getLang();
     if (modal.type === 'player') {
-      key = 'player:' + modal.playerId + ':' + modal.source;
+      key = 'player:' + modal.playerId + ':' + modal.source + ':' + langKey;
       html = playerModalHTML(modal);
     } else if (modal.type === 'negotiation') {
-      key = 'negotiation:' + modal.playerId + (modal.result && modal.result.accepted ? ':success' : '');
+      key = 'negotiation:' + modal.playerId + (modal.result && modal.result.accepted ? ':success' : '') + ':' + langKey;
       html = negotiationModalHTML(modal);
     } else if (modal.type === 'rules') {
-      key = 'rules';
+      key = 'rules:' + langKey;
       html = rulesModalHTML();
     } else if (modal.type === 'new-career') {
-      key = 'new-career';
+      key = 'new-career:' + langKey;
       html = newCareerModalHTML();
     }
     const isNew = ui.modalKey !== key;
@@ -815,18 +1015,26 @@
     }
   }
 
+  function clearToast() {
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    ui.toast = null;
+  }
+
   function openModal(modal, returnFocus) {
     if (!ui.modal) ui.returnFocus = returnFocus || null;
     ui.modal = modal;
+    clearToast();
     render();
   }
 
   function closeModal() {
     const rf = ui.returnFocus;
+    const pending = ui.modal && ui.modal.pendingToast;
     ui.modal = null;
     ui.modalKey = null;
     ui.returnFocus = null;
     render();
+    if (pending) showToast(t(pending.key, pending.params), pending.kind);
     let target = null;
     if (rf && rf.playerId) {
       const sel = rf.action === 'open-client' ? '[data-action="open-client"]' : '[data-action="open-newcomer"]';
@@ -847,11 +1055,13 @@
   function openPlayerModal(playerId, source) {
     ui.returnFocus = { action: source === 'client' ? 'open-client' : 'open-newcomer', playerId: playerId };
     ui.modal = { type: 'player', playerId: playerId, source: source };
+    clearToast();
     render();
   }
 
   function openNegotiation(playerId) {
     ui.modal = { type: 'negotiation', playerId: playerId, result: null, banner: null };
+    clearToast();
     render();
   }
 
@@ -873,7 +1083,7 @@
     if (!agentName) {
       ui.setup.countryId = countryId;
       ui.setup.agentName = '';
-      ui.setup.error = 'Enter an agent name to start your career.';
+      ui.setup.error = 'setup.agentError';
       renderSetup();
       const input = document.getElementById('agent-name');
       if (input) input.focus();
@@ -890,14 +1100,23 @@
     E.saveState(state);
     render();
     window.scrollTo(0, 0);
-    showToast('Welcome, ' + state.agentName + '. ' + C.NEWCOMERS_PER_WINDOW + ' new free agents are waiting in Player Search.', 'success');
+    showToast(t('toast.welcome', { name: state.agentName, agents: tp('unit.newcomers', C.NEWCOMERS_PER_WINDOW) }), 'success');
   }
 
   function handleAction(action, el) {
     if (!action) return;
 
     if (action === 'open-rules') {
-      openModal({ type: 'rules' }, el.closest('.topbar') ? { elementId: 'btn-rules' } : null);
+      const returnFocus = el.closest('.topbar') ? { elementId: 'btn-rules' } : (el.id ? { elementId: el.id } : null);
+      openModal({ type: 'rules' }, returnFocus);
+      return;
+    }
+    if (action === 'toggle-language') {
+      I18N.toggle();
+      clearToast();
+      render();
+      const btn = document.querySelector('[data-testid="lang-switch"]');
+      if (btn) btn.focus({ preventScroll: true });
       return;
     }
     if (action === 'new-career') {
@@ -938,27 +1157,27 @@
     if (action === 'sign-player') {
       const id = el.getAttribute('data-player-id');
       const res = E.signClient(state, id);
-      if (!res.ok) { showToast(res.reason || 'That player is no longer available.', 'info'); return; }
+      if (!res.ok) { showToast(res.reason || t('toast.unavailable'), 'info'); return; }
       ui.modal = null;
       ui.modalKey = null;
       ui.returnFocus = null;
       E.saveState(state);
       render();
       focusAfterSearchChange();
-      showToast(res.player.name + ' is now your client. Send them to a club during an open window.', 'success');
+      showToast(t('toast.signed', { player: res.player.name }), 'success');
       return;
     }
     if (action === 'skip-player') {
       const id = el.getAttribute('data-player-id');
       const res = E.skipNewcomer(state, id);
-      if (!res.ok) { showToast(res.reason || 'That player is no longer available.', 'info'); return; }
+      if (!res.ok) { showToast(res.reason || t('toast.unavailable'), 'info'); return; }
       ui.modal = null;
       ui.modalKey = null;
       ui.returnFocus = null;
       E.saveState(state);
       render();
       focusAfterSearchChange();
-      showToast('Skipped ' + res.player.name + '.', 'info');
+      showToast(t('toast.skipped', { player: res.player.name }), 'info');
       return;
     }
     if (action === 'send-to-club-modal' || action === 'send-to-club') {
@@ -975,17 +1194,21 @@
       const clubId = el.getAttribute('data-club-id');
       const res = E.proposeMove(state, ui.modal.playerId, clubId);
       if (res.accepted) {
+        const commission = fmtMoney(res.commission);
         ui.modal.result = res;
         ui.modal.banner = null;
+        // The success modal reports the deal; the toast confirms it once dismissed.
+        ui.modal.pendingToast = (res.unlockedTiers && res.unlockedTiers.length)
+          ? { key: 'toast.transferUnlock', params: { commission: commission, tier: unlockTiersLabel(res.unlockedTiers) }, kind: 'success' }
+          : { key: 'toast.transfer', params: { commission: commission }, kind: 'success' };
         E.saveState(state);
         render();
-        showToast('Transfer completed — ' + fmtMoney(res.commission) + ' commission earned.', 'success');
       } else {
         ui.modal.banner = {
           type: 'rejected',
           clubId: res.clubId || clubId,
-          clubName: res.clubName || 'the club',
-          reason: res.reason || 'The move was rejected.',
+          clubName: res.clubName || '',
+          reason: res.reason || t('reason.unavailable'),
         };
         E.saveState(state);
         render();
@@ -1002,13 +1225,13 @@
       const b = document.getElementById('btn-next-week');
       if (b) b.focus({ preventScroll: true });
       if (events.arrivals.length) {
-        showToast(events.arrivals.length + ' new newcomers have arrived in Player Search.', 'success');
+        showToast(t('toast.arrivals', { count: tp('unit.newcomers', events.arrivals.length) }), 'success');
       } else if (events.newSeason) {
-        showToast('Season ' + state.season + ' begins.', 'info');
+        showToast(t('toast.season', { season: state.season }), 'info');
       } else if (events.windowOpened) {
-        showToast(events.windowOpened.name + ' is now open. Transfers are enabled.', 'info');
+        showToast(t('toast.windowOpen', { window: windowName(events.windowOpened) }), 'info');
       } else if (events.windowClosed) {
-        showToast(events.windowClosed.name + ' has closed. Transfers are locked.', 'info');
+        showToast(t('toast.windowClosed', { window: windowName(events.windowClosed) }), 'info');
       }
       return;
     }

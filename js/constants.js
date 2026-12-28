@@ -5,18 +5,35 @@
 window.TL = window.TL || {};
 
 TL.CONFIG = {
-  VERSION: 1,
-  SAVE_KEY: 'touchline.career.v1',
+  VERSION: 2,
+  SAVE_KEY: 'touchline.career.v2',
+  LANGUAGE_KEY: 'touchline.language.v1',
+  DEFAULT_LANGUAGE: 'en',
+  LANGUAGES: ['en', 'ru'],
   LOG_LIMIT: 60,
 
   // ---------- Setup / calendar ----------
   SEASON_WEEKS: 52,
-  LEAGUES_COUNT: 2, // only implemented value for the MVP
+  LEAGUES_COUNT: 4, // four-tier pyramid: top flight down to the bottom division
   START_SEASON: 1,
   START_WEEK: 1,
   DEFAULT_AGENT_NAME: 'Alex Morgan',
   AGENT_NAME_MAX: 28,
   STARTING_MONEY: 0,
+
+  // ---------- Agent career ladder ----------
+  // The agent starts with access only to the bottom division (highest tier
+  // number). Completing transfers unlocks the leagues above.
+  AGENT: {
+    START_TIER: 4,
+    TIER_UNLOCKS: [
+      { tier: 3, transfers: 1 },
+      { tier: 2, transfers: 3 },
+      { tier: 1, transfers: 6 },
+    ],
+    // Newcomer ability is shifted by the best tier the agent can access.
+    TIER_TALENT_OFFSETS: { 1: 2, 2: -2, 3: -6, 4: -10 },
+  },
 
   // Transfer windows repeat every season. Opening weeks are derived from startWeek.
   TRANSFER_WINDOWS: [
@@ -52,6 +69,8 @@ TL.CONFIG = {
     PRESTIGE_BY_RANK: {
       1: [90, 87, 83, 80, 77, 74, 70, 67],
       2: [63, 60, 57, 55, 52, 49, 46, 44],
+      3: [40, 38, 36, 34, 32, 30, 28, 26],
+      4: [24, 22, 20, 18, 16, 14, 12, 10],
     },
     FINANCES: {
       1: {
@@ -61,6 +80,14 @@ TL.CONFIG = {
       2: {
         TRANSFER_BASE: 3e6, TRANSFER_PER_PRESTIGE: 0.28e6, TRANSFER_PRESTIGE_BASE: 44, TRANSFER_VARIANCE: 2.5e6,
         WAGE_BASE: 130e3, WAGE_PER_PRESTIGE: 7e3, WAGE_PRESTIGE_BASE: 44, WAGE_VARIANCE: 60e3,
+      },
+      3: {
+        TRANSFER_BASE: 2.2e6, TRANSFER_PER_PRESTIGE: 0.16e6, TRANSFER_PRESTIGE_BASE: 28, TRANSFER_VARIANCE: 1.3e6,
+        WAGE_BASE: 80e3, WAGE_PER_PRESTIGE: 3e3, WAGE_PRESTIGE_BASE: 28, WAGE_VARIANCE: 30e3,
+      },
+      4: {
+        TRANSFER_BASE: 700e3, TRANSFER_PER_PRESTIGE: 0.06e6, TRANSFER_PRESTIGE_BASE: 16, TRANSFER_VARIANCE: 500e3,
+        WAGE_BASE: 26e3, WAGE_PER_PRESTIGE: 0.8e3, WAGE_PRESTIGE_BASE: 16, WAGE_VARIANCE: 10e3,
       },
     },
     FINANCE_ROUNDING: 10000,
@@ -82,6 +109,8 @@ TL.CONFIG = {
       { maxAge: 99, abilityMin: 58, abilityMax: 82, gapMin: 0, gapMax: 3 },
     ],
     POTENTIAL_CAP: 94,
+    MIN_ABILITY: 34,
+    MAX_ABILITY: 90,
     FITNESS: { min: 86, max: 100 },
     WEEKLY_RECOVERY: 2,
     DOMESTIC_NATIONALITY_CHANCE: 0.5,
@@ -161,9 +190,9 @@ TL.CONFIG = {
     BASE: 50,
     THRESHOLD: 45,
     RANDOM_SPREAD: 8,
-    AMBITION_BASE: 35,
+    AMBITION_BASE: 24,
     AMBITION_ABILITY_BASE: 45,
-    AMBITION_PER_ABILITY: 1.0,
+    AMBITION_PER_ABILITY: 0.5,
     FREE_AGENT_BONUS: 15,
     PER_PRESTIGE_POINT: 1.3,
     STEP_UP_PRESTIGE_GAP: 3,
