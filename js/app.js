@@ -130,12 +130,14 @@
     trophy: '<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4a2 2 0 0 0 0 4h3"/><path d="M17 6h3a2 2 0 0 1 0 4h-3"/>',
     briefcase: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/>',
+    'arrow-up': '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
+    'trending-up': '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
   };
 
   const LOG_ICONS = {
     info: 'info', window: 'calendar', arrive: 'sparkles', sign: 'user-plus',
     skip: 'user-x', transfer: 'check-circle', reject: 'x-circle', season: 'flag',
-    unlock: 'unlock',
+    unlock: 'unlock', upgrade: 'trending-up',
   };
 
   function icon(name, cls) {
@@ -311,6 +313,8 @@
     const win = pageWindowInfo();
     const newcomers = state.search.map(function (id) { return state.players[id]; }).filter(Boolean);
     const clients = state.clients.map(function (id) { return state.players[id]; }).filter(Boolean);
+    const upgrades = E.getUpgradesInfo(state);
+    const cap = upgrades.office.cap;
     const unlockedLeagues = leagues.filter(function (l) { return access.unlockedTiers.indexOf(l.tier) !== -1; });
     const leagueNames = unlockedLeagues.map(leagueName).join(' · ');
     const countryLabel = countryName(country);
@@ -348,14 +352,17 @@
           '</div>' +
           renderTimeline() +
           '<div class="hero-stats">' +
-            '<div class="stat"><span class="stat-label">' + icon('users') + ' ' + esc(t('stats.clients')) + '</span><strong class="stat-value" data-testid="client-count">' + clients.length + '</strong></div>' +
+            '<div class="stat"><span class="stat-label">' + icon('users') + ' ' + esc(t('stats.clients')) + '</span><strong class="stat-value" data-testid="client-count">' + clients.length + '<span class="stat-cap">/' + cap + '</span></strong></div>' +
             '<div class="stat stat-gold"><span class="stat-label">' + icon('banknote') + ' ' + esc(t('stats.commission')) + '</span><strong class="stat-value gold" data-testid="agent-money">' + fmtMoney(state.money) + '</strong></div>' +
             '<div class="stat"><span class="stat-label">' + icon('send') + ' ' + esc(t('stats.transfers')) + '</span><strong class="stat-value">' + state.transfersCompleted + '</strong></div>' +
             '<div class="stat"><span class="stat-label">' + icon('sparkles') + ' ' + esc(t('stats.newcomers')) + '</span><strong class="stat-value">' + newcomers.length + '</strong></div>' +
           '</div>' +
         '</section>' +
         '<div class="dash-grid">' +
-          renderClientsCard(clients) +
+          '<div class="dash-main">' +
+            renderClientsCard(clients, cap) +
+            renderUpgradesCard(upgrades) +
+          '</div>' +
           '<div class="dash-side">' +
             renderAccessCard(leagues, access) +
             renderSearchCard(newcomers) +
@@ -426,7 +433,8 @@
     '</section>';
   }
 
-  function renderClientsCard(clients) {
+  function renderClientsCard(clients, cap) {
+    const full = clients.length >= cap;
     let body;
     if (!clients.length) {
       body = '<div class="empty-state" data-testid="empty-clients">' +
@@ -440,10 +448,71 @@
     }
     return '<section class="card clients-card" aria-labelledby="clients-title">' +
       '<div class="card-head">' +
-        '<div><div class="card-title-row"><h2 id="clients-title">' + esc(t('clients.title')) + '</h2><span class="count-pill">' + clients.length + '</span></div>' +
+        '<div><div class="card-title-row"><h2 id="clients-title">' + esc(t('clients.title')) + '</h2><span class="count-pill' + (full ? ' is-full' : '') + '" data-testid="client-cap" title="' + esc(t('upgrades.office.effect', { cap: cap })) + '">' + clients.length + '/' + cap + '</span></div>' +
         '<p class="card-sub">' + esc(t('clients.sub')) + '</p></div>' +
         '<span class="head-icon">' + icon('briefcase') + '</span>' +
       '</div>' + body +
+    '</section>';
+  }
+
+  function upgradePips(level, maxLevel) {
+    let pips = '';
+    for (let i = 1; i <= maxLevel; i++) pips += '<span' + (i <= level ? ' class="is-on"' : '') + '></span>';
+    return '<span class="upgrade-pips" aria-hidden="true">' + pips + '</span>';
+  }
+
+  function renderUpgradeRow(track, info, iconName) {
+    const prefix = 'upgrades.' + track + '.';
+    let effect;
+    let next;
+    if (track === 'office') {
+      effect = t('upgrades.office.effect', { cap: info.cap });
+      next = info.maxed ? '' : t('upgrades.office.next', { cap: info.nextCap });
+    } else {
+      effect = t('upgrades.scouts.effect', { tier: info.tier, min: info.range.min, max: info.range.max });
+      next = info.maxed ? '' : t('upgrades.scouts.next', { tier: info.nextTier, min: info.nextRange.min, max: info.nextRange.max });
+    }
+
+    let actionHtml;
+    if (info.maxed) {
+      actionHtml = '<button type="button" class="btn btn-done btn-sm" disabled data-testid="btn-upgrade-' + track + '">' + icon('check') + ' ' + esc(t('upgrades.maxed')) + '</button>' +
+        '<span class="upgrade-max">' + esc(t('upgrades.complete')) + '</span>';
+    } else {
+      const canAfford = info.canAfford;
+      const shortfall = Math.max(0, info.cost - state.money);
+      actionHtml = '<button type="button" class="btn btn-secondary btn-sm" data-action="upgrade" data-track="' + track + '" data-testid="btn-upgrade-' + track + '"' +
+        (canAfford ? '' : ' disabled aria-disabled="true"') + '>' + icon('arrow-up') + ' ' + esc(t('upgrades.upgrade')) + '</button>' +
+        '<span class="upgrade-cost' + (canAfford ? '' : ' is-short') + '">' + fmtMoney(info.cost) + '</span>' +
+        (canAfford ? '' : '<span class="upgrade-short">' + esc(t('upgrades.need', { amount: fmtMoney(shortfall) })) + '</span>');
+    }
+
+    return '<article class="upgrade-row" data-track="' + track + '" data-testid="upgrade-' + track + '" data-level="' + info.level + '">' +
+      '<span class="upgrade-icon">' + icon(iconName) + '</span>' +
+      '<div class="upgrade-main">' +
+        '<div class="upgrade-title-line">' +
+          '<strong class="upgrade-name">' + esc(t(prefix + 'name')) + '</strong>' +
+          '<span class="level-pill">' + esc(t('upgrades.level', { level: info.level, max: info.maxLevel })) + '</span>' +
+        '</div>' +
+        '<p class="upgrade-desc">' + esc(t(prefix + 'desc')) + '</p>' +
+        '<p class="upgrade-effect" data-testid="' + track + '-effect">' + esc(effect) + '</p>' +
+        (next ? '<p class="upgrade-next" data-testid="' + track + '-next">' + esc(next) + '</p>' : '') +
+        upgradePips(info.level, info.maxLevel) +
+      '</div>' +
+      '<div class="upgrade-action">' + actionHtml + '</div>' +
+    '</article>';
+  }
+
+  function renderUpgradesCard(upgrades) {
+    return '<section class="card upgrades-card" aria-labelledby="upgrades-title">' +
+      '<div class="card-head">' +
+        '<div><div class="card-title-row"><h2 id="upgrades-title">' + esc(t('upgrades.title')) + '</h2></div>' +
+        '<p class="card-sub">' + esc(t('upgrades.sub')) + '</p></div>' +
+        '<span class="head-icon">' + icon('trending-up') + '</span>' +
+      '</div>' +
+      '<div class="upgrade-list">' +
+        renderUpgradeRow('office', upgrades.office, 'briefcase') +
+        renderUpgradeRow('scouts', upgrades.scouts, 'search') +
+      '</div>' +
     '</section>';
   }
 
@@ -568,10 +637,14 @@
     if (ui.drawer !== 'search') { drawerRoot.innerHTML = ''; return; }
     const newcomers = state.search.map(function (id) { return state.players[id]; }).filter(Boolean);
     const next = E.getNextWindowOpening(state);
+    const cap = E.getClientCap(state);
+    const rosterFull = state.clients.length >= cap;
     let body;
     if (newcomers.length) {
-      body = '<div class="newcomer-list" data-testid="newcomer-list">' + newcomers.map(renderNewcomerCard).join('') + '</div>' +
-        '<p class="drawer-note">' + icon('info') + '<span>' + t('drawer.note') + '</span></p>';
+      const note = rosterFull
+        ? '<p class="drawer-note is-warn" data-testid="drawer-roster-warn">' + icon('alert') + '<span>' + esc(t('drawer.rosterFull', { count: state.clients.length, cap: cap })) + '</span></p>'
+        : '<p class="drawer-note">' + icon('info') + '<span>' + t('drawer.note') + '</span></p>';
+      body = '<div class="newcomer-list" data-testid="newcomer-list">' + newcomers.map(renderNewcomerCard).join('') + '</div>' + note;
     } else {
       const nextLine = next
         ? '<p>' + esc(t('search.nextLabel')) + ' <strong>' + esc(t('preview.base', { season: next.season, week: next.week })) + '</strong><br>' + esc(windowName(next.window)) + ' · ' + esc(tp('unit.inWeeks', next.weeksAway)) + '</p>'
@@ -590,7 +663,8 @@
         '<aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" tabindex="-1">' +
           '<header class="drawer-head">' +
             '<div><p class="eyebrow">' + esc(t('drawer.eyebrow')) + '</p><h2 id="drawer-title">' + esc(t('search.title')) + '</h2>' +
-            '<p class="drawer-sub">' + esc(sub) + '</p></div>' +
+            '<p class="drawer-sub">' + esc(sub) + '</p>' +
+            '<span class="roster-chip' + (rosterFull ? ' is-full' : '') + '" data-testid="drawer-roster">' + icon('users') + '<span>' + esc(t('drawer.roster', { count: state.clients.length, cap: cap })) + '</span></span></div>' +
             '<button type="button" class="icon-btn" data-action="close-drawer" aria-label="' + esc(t('drawer.closeAria')) + '">' + icon('x') + '</button>' +
           '</header>' +
           '<div class="drawer-body">' + body + '</div>' +
@@ -610,10 +684,23 @@
     const gap = p.potential - p.ability;
     const fee = E.computeAskingFee(p);
     const abilityLabel = t(p.ability >= 80 ? 'player.ratingElite' : p.ability >= 70 ? 'player.ratingVeryGood' : p.ability >= 60 ? 'player.ratingSolid' : 'player.ratingDeveloping');
+    const cap = E.getClientCap(state);
+    const rosterFull = isNewcomer && state.clients.length >= cap;
 
     let footer;
     let statusStrip = '';
-    if (isNewcomer) {
+    if (isNewcomer && rosterFull) {
+      statusStrip = '<div class="status-strip warn" data-testid="player-roster-status">' +
+        '<span class="status-icon">' + icon('alert') + '</span>' +
+        '<div><strong>' + esc(t('player.rosterFullTitle')) + '</strong><span>' + esc(t('player.rosterFullText', { count: state.clients.length, cap: cap })) + '</span></div>' +
+      '</div>';
+      footer = '<div class="modal-foot split">' +
+        '<p class="foot-note warn">' + icon('lock') + '<span>' + esc(t('player.footRosterFull', { player: p.name, cap: cap })) + '</span></p>' +
+        '<div class="foot-actions">' +
+          '<button type="button" class="btn btn-ghost" data-action="skip-player" data-player-id="' + p.id + '" data-testid="btn-skip-player" data-autofocus>' + icon('x') + ' ' + esc(t('common.skip')) + '</button>' +
+          '<button type="button" class="btn btn-locked" disabled data-testid="btn-sign-player" title="' + esc(t('reason.rosterFull', { count: state.clients.length, cap: cap })) + '">' + icon('lock') + ' ' + esc(t('player.rosterFullBtn')) + '</button>' +
+        '</div></div>';
+    } else if (isNewcomer) {
       footer = '<div class="modal-foot split">' +
         '<p class="foot-note">' + icon('info') + '<span>' + esc(t('player.footSignNote', { player: p.name })) + '</span></p>' +
         '<div class="foot-actions">' +
@@ -888,6 +975,9 @@
         rate: Math.round(C.MONEY.COMMISSION_RATE * 100),
         free: Math.round(C.MONEY.FREE_AGENT_FEE_FACTOR * 100),
       }) },
+      { title: t('rules.10.title'), text: t('rules.10.text', {
+        officeStart: C.UPGRADES.OFFICE.START_CLIENTS,
+      }) },
     ].map(function (r, i) {
       return '<li><span class="rule-num">' + (i + 1) + '</span><div><strong>' + esc(r.title) + '</strong><p>' + esc(r.text) + '</p></div></li>';
     }).join('');
@@ -1134,6 +1224,26 @@
       ui.setup = { countryId: D.COUNTRIES[0].id, agentName: C.DEFAULT_AGENT_NAME, error: '' };
       render();
       window.scrollTo(0, 0);
+      return;
+    }
+    if (action === 'upgrade') {
+      const track = el.getAttribute('data-track');
+      const res = E.upgradeAgency(state, track);
+      if (!res.ok) { showToast(res.reason || t('reason.upgradeInvalid'), 'info'); return; }
+      E.saveState(state);
+      render();
+      if (res.track === 'office') {
+        showToast(t('toast.upgradedOffice', { level: res.level, cap: res.clientCap }), 'success');
+      } else {
+        showToast(t('toast.upgradedScouts', {
+          level: res.level,
+          tier: res.recommendedTier,
+          min: res.abilityRange.min,
+          max: res.abilityRange.max,
+        }), 'success');
+      }
+      const btn = document.querySelector('[data-action="upgrade"][data-track="' + track + '"]');
+      if (btn && !btn.disabled) btn.focus({ preventScroll: true });
       return;
     }
     if (action === 'close-modal') { closeModal(); return; }

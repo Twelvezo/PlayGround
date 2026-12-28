@@ -456,6 +456,12 @@ a {
   border: 1px solid rgba(52, 211, 153, 0.22);
 }
 
+.count-pill.is-full {
+  background: var(--amber-soft);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.26);
+}
+
 .tier-tag {
   display: inline-flex;
   align-items: center;
@@ -1567,6 +1573,13 @@ a {
   align-items: start;
 }
 
+.dash-main {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+  align-content: start;
+}
+
 .dash-side {
   display: grid;
   gap: 22px;
@@ -2028,6 +2041,12 @@ a {
   color: #93c5fd;
 }
 
+.activity-item.type-upgrade .activity-dot {
+  background: var(--violet-soft);
+  border-color: rgba(167, 139, 250, 0.24);
+  color: #c4b5fd;
+}
+
 .activity-body {
   min-width: 0;
   flex: 1;
@@ -2230,6 +2249,46 @@ a {
 .drawer-note strong {
   color: #fff;
   font-weight: 650;
+}
+
+.drawer-note.is-warn {
+  background: rgba(251, 191, 36, 0.075);
+  border-color: rgba(251, 191, 36, 0.24);
+}
+
+.drawer-note.is-warn .icon {
+  color: #fde68a;
+}
+
+.roster-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--text-soft);
+}
+
+.roster-chip .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--green);
+}
+
+.roster-chip.is-full {
+  background: var(--amber-soft);
+  border-color: rgba(251, 191, 36, 0.28);
+  color: #fde68a;
+}
+
+.roster-chip.is-full .icon {
+  color: #fde68a;
 }
 
 .drawer-empty {
@@ -2606,6 +2665,28 @@ a {
 
 .status-strip.ok span:not(.status-icon) {
   color: #b8e8d3;
+}
+
+.status-strip.warn {
+  background: rgba(251, 191, 36, 0.075);
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+.status-strip.warn .status-icon {
+  background: rgba(251, 191, 36, 0.15);
+  color: #fde68a;
+}
+
+.status-strip.warn span:not(.status-icon) {
+  color: #f0deb4;
+}
+
+.foot-note.warn {
+  color: #e8d4a4;
+}
+
+.foot-note.warn .icon {
+  color: #fde68a;
 }
 
 /* Negotiation modal */
@@ -4156,5 +4237,210 @@ a {
   .locked-league-panel > div,
   .club-reject-reason > div {
     min-width: 0;
+  }
+}
+
+/* ==========================================================================
+   Agency upgrades
+   ========================================================================== */
+
+.stat-cap {
+  font-size: 0.62em;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 1px;
+  letter-spacing: 0;
+}
+
+.upgrades-card .card-head {
+  margin-bottom: 14px;
+}
+
+.upgrade-list {
+  display: grid;
+  gap: 10px;
+}
+
+.upgrade-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.032);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  min-width: 0;
+}
+
+.upgrade-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 13px;
+  background: var(--green-soft);
+  border: 1px solid rgba(52, 211, 153, 0.22);
+  color: var(--green-bright);
+}
+
+.upgrade-row[data-track='scouts'] .upgrade-icon {
+  background: var(--blue-soft);
+  border-color: rgba(96, 165, 250, 0.24);
+  color: #93c5fd;
+}
+
+.upgrade-icon .icon {
+  width: 19px;
+  height: 19px;
+}
+
+.upgrade-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.upgrade-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.upgrade-name {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.level-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid var(--line);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+.upgrade-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.upgrade-effect {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-soft);
+  font-weight: 550;
+}
+
+.upgrade-next {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--faint);
+}
+
+.upgrade-pips {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.upgrade-pips span {
+  width: 18px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.upgrade-pips span.is-on {
+  background: var(--green);
+}
+
+.upgrade-row[data-track='scouts'] .upgrade-pips span.is-on {
+  background: var(--blue);
+}
+
+.upgrade-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+  min-width: 96px;
+}
+
+.upgrade-action .btn {
+  white-space: nowrap;
+}
+
+.upgrade-cost {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.upgrade-cost.is-short {
+  color: #fca5a5;
+}
+
+.upgrade-short {
+  font-size: 9.5px;
+  color: #fca5a5;
+  line-height: 1.25;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.upgrade-max {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--green);
+}
+
+@media (max-width: 560px) {
+  .upgrade-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .upgrade-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
+
+  .upgrade-action {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px 10px;
+    min-width: 0;
+    padding-top: 9px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .upgrade-short {
+    white-space: normal;
+    text-align: left;
   }
 }
