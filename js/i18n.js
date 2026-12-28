@@ -41,6 +41,7 @@ window.TL = window.TL || {};
 
       'unit.leagues': { one: '{n} league', other: '{n} leagues' },
       'unit.clubs': { one: '{n} club', other: '{n} clubs' },
+      'unit.clients': { one: '{n} client', other: '{n} clients' },
       'unit.newcomers': { one: '{n} newcomer', other: '{n} newcomers' },
       'unit.newFreeAgents': { one: '{n} new free agent', other: '{n} new free agents' },
       'unit.transfers': { one: '{n} transfer', other: '{n} transfers' },
@@ -163,6 +164,25 @@ window.TL = window.TL || {};
       'access.next': 'Next unlock: {tier} — {remaining}',
       'access.all': 'All leagues unlocked',
 
+      // ---------- Agency upgrades ----------
+      'upgrades.title': 'Agency upgrades',
+      'upgrades.sub': 'Reinvest commission to expand your office and scouting network.',
+      'upgrades.level': 'Level {level}/{max}',
+      'upgrades.upgrade': 'Upgrade',
+      'upgrades.maxed': 'Max level',
+      'upgrades.complete': 'Fully upgraded',
+      'upgrades.need': 'Need {amount} more',
+      'upgrades.office.name': 'Office',
+      'upgrades.office.desc': 'Expand the office to represent more clients at once.',
+      'upgrades.office.effect': 'Client limit: {cap}',
+      'upgrades.office.next': function (v) {
+        return 'Next level: ' + tp('unit.clients', v.cap);
+      },
+      'upgrades.scouts.name': 'Scouts',
+      'upgrades.scouts.desc': 'Better scouts uncover stronger free agents in future windows.',
+      'upgrades.scouts.effect': 'Newcomers fit Tier {tier} · OVR {min}–{max}',
+      'upgrades.scouts.next': 'Next level: Tier {tier} · OVR {min}–{max}',
+
       // ---------- Activity & footer ----------
       'activity.title': 'Activity',
       'activity.sub': 'Latest moves from your agency.',
@@ -200,6 +220,8 @@ window.TL = window.TL || {};
       'drawer.closeAria': 'Close Player Search',
       'drawer.note': '“Sign as client” adds a player to your agency roster. It does <strong>not</strong> place them at a club — use <strong>Send to club</strong> during an open transfer window to negotiate a move.',
       'drawer.emptySub': 'Newcomers only arrive at the start of a career and on the opening week of each transfer window.',
+      'drawer.roster': 'Clients: {count}/{cap}',
+      'drawer.rosterFull': 'Client roster is full ({count}/{cap}). Upgrade the Office on the dashboard to sign more newcomers.',
       'teaser.highCeiling': 'High ceiling',
       'teaser.room': 'Room to grow',
       'teaser.prospect': 'Prospect',
@@ -243,6 +265,10 @@ window.TL = window.TL || {};
       'player.statusLocked': 'Transfers locked',
       'player.footSignNote': 'Signing makes {player} your client. It does not place him at a club.',
       'player.sign': 'Sign as client',
+      'player.rosterFullTitle': 'Client roster full',
+      'player.rosterFullText': 'Your agency can represent {count}/{cap} clients. Upgrade the Office to hire more players.',
+      'player.rosterFullBtn': 'Client limit reached',
+      'player.footRosterFull': 'Roster full — upgrade the Office from the dashboard to sign {player}.',
       'player.footAllowed': 'Window open — {player} can be offered to clubs.',
 
       // ---------- Scouting ----------
@@ -341,6 +367,10 @@ window.TL = window.TL || {};
       'rules.9.text': function (v) {
         return 'On a completed move the agency earns ' + v.rate + '% of the agreed fee. Free agents command a signing-on fee of ' + v.free + '% of market value; contracted players cost their full market value.';
       },
+      'rules.10.title': 'Upgrade your agency',
+      'rules.10.text': function (v) {
+        return 'Spend commission on two upgrades: the Office raises your client limit (you start with ' + tp('unit.clients', v.officeStart) + '), and the Scouts improve future free agents. Scout Level 1 newcomers are ready for the bottom division; each level up prepares them for a higher tier.';
+      },
       'rules.windowsTitle': 'Transfer windows (each season lasts {weeks})',
       'rules.windowItem': '{window}: Weeks {start}–{end} (transfers enabled)',
       'rules.windowsNote': 'Rejected clubs end talks for that player for the rest of the window — you can still try another club.',
@@ -350,7 +380,7 @@ window.TL = window.TL || {};
       // ---------- New career confirm ----------
       'confirm.closeAria': 'Close',
       'confirm.title': 'Start a new career?',
-      'confirm.body': 'This will discard your current agency, clients, transfers and commission, and return you to the setup screen.',
+      'confirm.body': 'This will discard your current agency, clients, transfers, upgrades and commission, and return you to the setup screen.',
       'confirm.start': 'Start new career',
 
       // ---------- Toasts ----------
@@ -362,6 +392,8 @@ window.TL = window.TL || {};
       'toast.unavailable': 'That player is no longer available.',
       'toast.transfer': 'Transfer completed — {commission} commission earned.',
       'toast.transferUnlock': 'Transfer completed — {commission} commission earned. {tier} unlocked!',
+      'toast.upgradedOffice': 'Office upgraded to Level {level} — client limit is now {cap}.',
+      'toast.upgradedScouts': 'Scouts upgraded to Level {level} — newcomers now fit Tier {tier} (OVR {min}–{max}).',
       'toast.arrivals': 'Player Search updated: {count}.',
       'toast.season': 'Season {season} begins.',
       'toast.windowOpen': '{window} is now open. Transfers are enabled.',
@@ -382,6 +414,8 @@ window.TL = window.TL || {};
         return 'Signed ' + v.player + ' (' + t('pos.' + v.position) + ', ' + tp('unit.age', v.age) + ') as an agency client.';
       },
       'log.skipped': 'Passed on {player} — removed from Player Search.',
+      'log.officeUpgraded': 'Office upgraded to Level {level} — client limit is now {cap}.',
+      'log.scoutsUpgraded': 'Scouts upgraded to Level {level} — newcomers now fit Tier {tier}.',
       'log.unlocked': function (v) {
         return 'New league access unlocked: ' + t('common.tier', { n: v.tier }) + '.';
       },
@@ -397,6 +431,10 @@ window.TL = window.TL || {};
       // ---------- Engine reasons ----------
       'reason.notClient': 'Only agency clients can be sent to clubs.',
       'reason.unavailable': 'That move is not available.',
+      'reason.rosterFull': 'Client roster is full ({count}/{cap}). Upgrade the Office to sign more players.',
+      'reason.upgradeFunds': 'Not enough commission: this upgrade costs {cost}.',
+      'reason.upgradeMax': 'This upgrade is already at max level.',
+      'reason.upgradeInvalid': 'That upgrade is not available.',
       'reason.windowClosed': function (v) {
         const base = 'Transfers are disabled while the window is closed.';
         if (!v.season) return base;
@@ -450,6 +488,7 @@ window.TL = window.TL || {};
 
       'unit.leagues': { one: '{n} лига', few: '{n} лиги', many: '{n} лиг' },
       'unit.clubs': { one: '{n} клуб', few: '{n} клуба', many: '{n} клубов' },
+      'unit.clients': { one: '{n} клиент', few: '{n} клиента', many: '{n} клиентов' },
       'unit.newcomers': { one: '{n} новичок', few: '{n} новичка', many: '{n} новичков' },
       'unit.newFreeAgents': { one: '{n} новый свободный агент', few: '{n} новых свободных агента', many: '{n} новых свободных агентов' },
       'unit.transfers': { one: '{n} трансфер', few: '{n} трансфера', many: '{n} трансферов' },
@@ -572,6 +611,25 @@ window.TL = window.TL || {};
       'access.next': 'Следующее открытие: {tier} — {remaining}',
       'access.all': 'Все лиги открыты',
 
+      // ---------- Agency upgrades ----------
+      'upgrades.title': 'Улучшения агентства',
+      'upgrades.sub': 'Вкладывай комиссию в развитие офиса и скаутской сети.',
+      'upgrades.level': 'Уровень {level}/{max}',
+      'upgrades.upgrade': 'Улучшить',
+      'upgrades.maxed': 'Макс. уровень',
+      'upgrades.complete': 'Максимум',
+      'upgrades.need': 'Не хватает {amount}',
+      'upgrades.office.name': 'Офис',
+      'upgrades.office.desc': 'Расширяй офис, чтобы вести больше клиентов одновременно.',
+      'upgrades.office.effect': 'Лимит клиентов: {cap}',
+      'upgrades.office.next': function (v) {
+        return 'Следующий уровень: ' + tp('unit.clients', v.cap);
+      },
+      'upgrades.scouts.name': 'Скауты',
+      'upgrades.scouts.desc': 'Лучшие скауты находят более сильных свободных агентов в будущих окнах.',
+      'upgrades.scouts.effect': 'Новички для Дивизиона {tier} · ОВР {min}–{max}',
+      'upgrades.scouts.next': 'Следующий уровень: Дивизион {tier} · ОВР {min}–{max}',
+
       // ---------- Activity & footer ----------
       'activity.title': 'Активность',
       'activity.sub': 'Последние события твоего агентства.',
@@ -610,6 +668,8 @@ window.TL = window.TL || {};
       'drawer.closeAria': 'Закрыть поиск игроков',
       'drawer.note': '«Подписать клиентом» добавляет игрока в состав агентства. Это <strong>не</strong> устраивает его в клуб — используй <strong>Отправить в клуб</strong> при открытом трансферном окне, чтобы начать переговоры.',
       'drawer.emptySub': 'Новички появляются только в начале карьеры и на неделе открытия каждого трансферного окна.',
+      'drawer.roster': 'Клиенты: {count}/{cap}',
+      'drawer.rosterFull': 'Состав клиентов заполнен ({count}/{cap}). Улучши офис на панели, чтобы подписывать больше новичков.',
       'teaser.highCeiling': 'Высокий потолок',
       'teaser.room': 'Есть куда расти',
       'teaser.prospect': 'Перспективный',
@@ -653,6 +713,10 @@ window.TL = window.TL || {};
       'player.statusLocked': 'Переходы заблокированы',
       'player.footSignNote': 'Подписание делает {player} твоим клиентом. Это не устраивает его в клуб.',
       'player.sign': 'Подписать клиентом',
+      'player.rosterFullTitle': 'Состав клиентов заполнен',
+      'player.rosterFullText': 'Твоё агентство может вести {count}/{cap} клиентов. Улучши офис, чтобы нанимать больше игроков.',
+      'player.rosterFullBtn': 'Лимит клиентов',
+      'player.footRosterFull': 'Состав заполнен — улучши офис на панели, чтобы подписать {player}.',
       'player.footAllowed': 'Окно открыто — {player} можно предложить клубам.',
 
       // ---------- Scouting ----------
@@ -751,6 +815,10 @@ window.TL = window.TL || {};
       'rules.9.text': function (v) {
         return 'С завершённого перехода агентство получает ' + v.rate + '% от согласованной суммы. Свободные агенты обходятся в подъёмные в размере ' + v.free + '% рыночной стоимости; за игроков с контрактом платится полная рыночная стоимость.';
       },
+      'rules.10.title': 'Улучшай агентство',
+      'rules.10.text': function (v) {
+        return 'Улучшения покупаются за комиссию: «Офис» увеличивает лимит клиентов (на старте — ' + tp('unit.clients', v.officeStart) + '), а «Скауты» повышают качество будущих свободных агентов. На 1 уровне скаутов новички готовы к нижнему дивизиону, а каждый следующий уровень готовит их к более высокой лиге.';
+      },
       'rules.windowsTitle': 'Трансферные окна (каждый сезон длится {weeks})',
       'rules.windowItem': '{window}: недели {start}–{end} (переходы разрешены)',
       'rules.windowsNote': 'Отказавший клуб прекращает переговоры по этому игроку до конца окна — можно попробовать другой клуб.',
@@ -760,7 +828,7 @@ window.TL = window.TL || {};
       // ---------- New career confirm ----------
       'confirm.closeAria': 'Закрыть',
       'confirm.title': 'Начать новую карьеру?',
-      'confirm.body': 'Текущее агентство, клиенты, трансферы и комиссия будут удалены. Ты вернёшься к экрану настройки.',
+      'confirm.body': 'Текущее агентство, клиенты, трансферы, улучшения и комиссия будут удалены. Ты вернёшься к экрану настройки.',
       'confirm.start': 'Начать заново',
 
       // ---------- Toasts ----------
@@ -772,6 +840,8 @@ window.TL = window.TL || {};
       'toast.unavailable': 'Этот игрок больше недоступен.',
       'toast.transfer': 'Трансфер завершён — комиссия {commission} зачислена.',
       'toast.transferUnlock': 'Трансфер завершён — комиссия {commission} зачислена. Открыт {tier}!',
+      'toast.upgradedOffice': 'Офис улучшен до уровня {level} — лимит клиентов теперь {cap}.',
+      'toast.upgradedScouts': 'Скауты улучшены до уровня {level} — новички теперь для Дивизиона {tier} (ОВР {min}–{max}).',
       'toast.arrivals': 'Поиск игроков обновлён: {count}.',
       'toast.season': 'Начинается Сезон {season}.',
       'toast.windowOpen': '{window} открыто. Переходы разрешены.',
@@ -792,6 +862,8 @@ window.TL = window.TL || {};
         return 'Подписан клиент: ' + v.player + ' (' + t('pos.' + v.position) + ', ' + tp('unit.age', v.age) + ').';
       },
       'log.skipped': 'Игрок {player} пропущен и удалён из поиска.',
+      'log.officeUpgraded': 'Офис улучшен до уровня {level} — лимит клиентов теперь {cap}.',
+      'log.scoutsUpgraded': 'Скауты улучшены до уровня {level} — новички теперь для Дивизиона {tier}.',
       'log.unlocked': function (v) {
         return 'Открыт доступ к новому дивизиону: ' + t('common.tier', { n: v.tier }) + '.';
       },
@@ -807,6 +879,10 @@ window.TL = window.TL || {};
       // ---------- Engine reasons ----------
       'reason.notClient': 'В клубы можно отправлять только клиентов агентства.',
       'reason.unavailable': 'Этот переход недоступен.',
+      'reason.rosterFull': 'Состав клиентов заполнен ({count}/{cap}). Улучши офис, чтобы подписывать больше игроков.',
+      'reason.upgradeFunds': 'Недостаточно комиссии: улучшение стоит {cost}.',
+      'reason.upgradeMax': 'Это улучшение уже максимального уровня.',
+      'reason.upgradeInvalid': 'Это улучшение недоступно.',
       'reason.windowClosed': function (v) {
         const base = 'Переходы недоступны, пока окно закрыто.';
         if (!v.season) return base;

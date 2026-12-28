@@ -5,8 +5,8 @@
 window.TL = window.TL || {};
 
 TL.CONFIG = {
-  VERSION: 2,
-  SAVE_KEY: 'touchline.career.v2',
+  VERSION: 3,
+  SAVE_KEY: 'touchline.career.v3',
   LANGUAGE_KEY: 'touchline.language.v1',
   DEFAULT_LANGUAGE: 'en',
   LANGUAGES: ['en', 'ru'],
@@ -31,8 +31,23 @@ TL.CONFIG = {
       { tier: 2, transfers: 3 },
       { tier: 1, transfers: 6 },
     ],
-    // Newcomer ability is shifted by the best tier the agent can access.
-    TIER_TALENT_OFFSETS: { 1: 2, 2: -2, 3: -6, 4: -10 },
+  },
+
+  // ---------- Agency upgrades ----------
+  // Both tracks are paid for with earned commission. Costs list the price of
+  // each step up: COSTS[0] takes level 1 to level 2, and so on.
+  UPGRADES: {
+    OFFICE: {
+      MAX_LEVEL: 5,
+      START_CLIENTS: 3, // client roster at Level 1
+      CLIENTS_PER_LEVEL: 2, // each Office level adds this many client slots
+      COSTS: [40000, 110000, 280000, 650000],
+    },
+    SCOUTS: {
+      MAX_LEVEL: 4,
+      ABILITY_PER_LEVEL: 7, // newcomer ability shift above Level 1
+      COSTS: [50000, 150000, 400000, 850000],
+    },
   },
 
   // Transfer windows repeat every season. Opening weeks are derived from startWeek.
@@ -102,11 +117,13 @@ TL.CONFIG = {
       17: 3, 18: 5, 19: 7, 20: 8, 21: 8, 22: 7, 23: 7, 24: 6,
       25: 6, 26: 5, 27: 5, 28: 4, 29: 4, 30: 3, 31: 2, 32: 1,
     },
+    // Base bands at Scout Level 1 — calibrated to the bottom division.
+    // Higher Scout levels shift every roll up by ABILITY_PER_LEVEL.
     AGE_BANDS: [
-      { maxAge: 20, abilityMin: 48, abilityMax: 70, gapMin: 8, gapMax: 24 },
-      { maxAge: 24, abilityMin: 52, abilityMax: 76, gapMin: 5, gapMax: 18 },
-      { maxAge: 29, abilityMin: 56, abilityMax: 82, gapMin: 1, gapMax: 7 },
-      { maxAge: 99, abilityMin: 58, abilityMax: 82, gapMin: 0, gapMax: 3 },
+      { maxAge: 20, abilityMin: 40, abilityMax: 54, gapMin: 10, gapMax: 24 },
+      { maxAge: 24, abilityMin: 43, abilityMax: 56, gapMin: 6, gapMax: 18 },
+      { maxAge: 29, abilityMin: 45, abilityMax: 58, gapMin: 2, gapMax: 8 },
+      { maxAge: 99, abilityMin: 44, abilityMax: 57, gapMin: 0, gapMax: 3 },
     ],
     POTENTIAL_CAP: 94,
     MIN_ABILITY: 34,

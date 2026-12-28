@@ -218,6 +218,151 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Agency upgrades & client capacity
+  // ---------------------------------------------------------------------------
+  function upgradeDef(track) {
+    if (track === 'office') return C.UPGRADES.OFFICE;
+    if (track === 'scouts') return C.UPGRADES.SCOUTS;
+    return null;
+  }
+
+  function clampLevel(value, maxLevel) {
+    const n = Math.floor(Number(value));
+    if (!Number.isFinite(n)) return 1;
+    return clamp(n, 1, maxLevel);
+  }
+
+  function getUpgradeLevel(state, track) {
+    const def = upgradeDef(track);
+    if (!def) return 1;
+    const stored = state && state.upgrades ? state.upgrades[track] : 1;
+    return clampLevel(stored, def.MAX_LEVEL);
+  }
+
+  function clientCapForLevel(level) {
+    const def = C.UPGRADES.OFFICE;
+    return def.START_CLIENTS + (clampLevel(level, def.MAX_LEVEL) - 1) * def.CLIENTS_PER_LEVEL;
+  }
+
+  function getClientCap(state) {
+    return clientCapForLevel(getUpgradeLevel(state, 'office'));
+  }
+
+  function getUpgradeCost(state, track) {
+    const def = upgradeDef(track);
+    if (!def) return null;
+    const level = getUpgradeLevel(state, track);
+    if (level >= def.MAX_LEVEL) return null;
+    return def.COSTS[level - 1];
+  }
+
+  function getScoutAbilityShift(level) {
+    return (clampLevel(level, C.UPGRADES.SCOUTS.MAX_LEVEL) - 1) * C.UPGRADES.SCOUTS.ABILITY_PER_LEVEL;
+  }
+
+  function getScoutAbilityRange(state, levelOverride) {
+    const level = levelOverride == null
+      ? getUpgradeLevel(state, 'scouts')
+      : clampLevel(levelOverride, C.UPGRADES.SCOUTS.MAX_LEVEL);
+    const shift = getScoutAbilityShift(level);
+    let min = Infinity;
+    let max = -Infinity;
+    for (let i = 0; i < C.PLAYER.AGE_BANDS.length; i++) {
+      const band = C.PLAYER.AGE_BANDS[i];
+      min = Math.min(min, band.abilityMin + shift);
+      max = Math.max(max, band.abilityMax + shift);
+    }
+    return {
+      min: clamp(min, C.PLAYER.MIN_ABILITY, C.PLAYER.MAX_ABILITY),
+      max: clamp(max, C.PLAYER.MIN_ABILITY, C.PLAYER.MAX_ABILITY),
+    };
+  }
+
+  // Which league tier newcomers from the current scouting network are ready for.
+  function getScoutRecommendedTier(state, levelOverride) {
+    const level = levelOverride == null
+      ? getUpgradeLevel(state, 'scouts')
+      : clampLevel(levelOverride, C.UPGRADES.SCOUTS.MAX_LEVEL);
+    return clamp(C.AGENT.START_TIER - (level - 1), 1, C.LEAGUES_COUNT);
+  }
+
+  function canUpgrade(state, track) {
+    const def = upgradeDef(track);
+    if (!def) return { allowed: false, kind: 'invalid', reason: t('reason.upgradeInvalid') };
+    const level = getUpgradeLevel(state, track);
+    if (level >= def.MAX_LEVEL) {
+      return {
+        allowed: false, kind: 'max', cost: null, level: level, maxLevel: def.MAX_LEVEL,
+        reason: t('reason.upgradeMax'),
+      };
+    }
+    const cost = def.COSTS[level - 1];
+    if ((state.money || 0) < cost) {
+      return {
+        allowed: false, kind: 'funds', cost: cost, shortfall: cost - (state.money || 0),
+        level: level, nextLevel: level + 1, maxLevel: def.MAX_LEVEL,
+        reason: t('reason.upgradeFunds', { cost: formatMoney(cost) }),
+      };
+    }
+    return {
+      allowed: true, kind: 'ok', cost: cost, level: level, nextLevel: level + 1, maxLevel: def.MAX_LEVEL,
+    };
+  }
+
+  function upgradeAgency(state, track) {
+    const check = canUpgrade(state, track);
+    if (!check.allowed) return Object.assign({ ok: false }, check);
+    if (!state.upgrades) state.upgrades = { office: 1, scouts: 1 };
+    state.money -= check.cost;
+    state.upgrades[track] = check.nextLevel;
+    const result = {
+      ok: true, track: track, level: check.nextLevel, cost: check.cost, newBalance: state.money,
+    };
+    if (track === 'office') {
+      result.clientCap = getClientCap(state);
+      addLog(state, 'upgrade', 'log.officeUpgraded', { level: result.level, cap: result.clientCap });
+    } else {
+      result.abilityRange = getScoutAbilityRange(state);
+      result.recommendedTier = getScoutRecommendedTier(state);
+      addLog(state, 'upgrade', 'log.scoutsUpgraded', { level: result.level, tier: result.recommendedTier });
+    }
+    return result;
+  }
+
+  function getUpgradesInfo(state) {
+    const officeLevel = getUpgradeLevel(state, 'office');
+    const officeMax = C.UPGRADES.OFFICE.MAX_LEVEL;
+    const scoutLevel = getUpgradeLevel(state, 'scouts');
+    const scoutMax = C.UPGRADES.SCOUTS.MAX_LEVEL;
+    const officeCost = getUpgradeCost(state, 'office');
+    const scoutCost = getUpgradeCost(state, 'scouts');
+    return {
+      office: {
+        level: officeLevel,
+        maxLevel: officeMax,
+        maxed: officeLevel >= officeMax,
+        cap: getClientCap(state),
+        nextCap: officeLevel < officeMax ? clientCapForLevel(officeLevel + 1) : null,
+        cost: officeCost,
+        canAfford: officeCost != null && state.money >= officeCost,
+        canUpgrade: canUpgrade(state, 'office').allowed,
+      },
+      scouts: {
+        level: scoutLevel,
+        maxLevel: scoutMax,
+        maxed: scoutLevel >= scoutMax,
+        range: getScoutAbilityRange(state),
+        nextRange: scoutLevel < scoutMax ? getScoutAbilityRange(state, scoutLevel + 1) : null,
+        tier: getScoutRecommendedTier(state),
+        nextTier: scoutLevel < scoutMax ? getScoutRecommendedTier(state, scoutLevel + 1) : null,
+        cost: scoutCost,
+        canAfford: scoutCost != null && state.money >= scoutCost,
+        canUpgrade: canUpgrade(state, 'scouts').allowed,
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // World building
   // ---------------------------------------------------------------------------
   function getCountry(state) {
@@ -412,10 +557,9 @@
     for (let i = 0; i < C.PLAYER.AGE_BANDS.length; i++) {
       if (age <= C.PLAYER.AGE_BANDS[i].maxAge) { band = C.PLAYER.AGE_BANDS[i]; break; }
     }
-    const offsets = C.AGENT.TIER_TALENT_OFFSETS || {};
-    const talentOffset = offsets[getBestTier(state)] || 0;
+    const scoutShift = getScoutAbilityShift(getUpgradeLevel(state, 'scouts'));
     const ability = clamp(
-      randInt(state, band.abilityMin, band.abilityMax) + talentOffset,
+      randInt(state, band.abilityMin, band.abilityMax) + scoutShift,
       C.PLAYER.MIN_ABILITY,
       C.PLAYER.MAX_ABILITY
     );
@@ -523,6 +667,7 @@
       money: C.STARTING_MONEY,
       commissionTotal: 0,
       transfersCompleted: 0,
+      upgrades: { office: 1, scouts: 1 },
       clients: [],
       search: [],
       players: {},
@@ -610,6 +755,13 @@
     if (idx === -1) return { ok: false, reason: t('toast.unavailable') };
     const player = state.players[playerId];
     if (!player) return { ok: false, reason: t('toast.unavailable') };
+    const cap = getClientCap(state);
+    if (state.clients.length >= cap) {
+      return {
+        ok: false, kind: 'roster_full',
+        reason: t('reason.rosterFull', { count: state.clients.length, cap: cap }),
+      };
+    }
     state.search.splice(idx, 1);
     player.isClient = true;
     player.signedSeason = state.season;
@@ -946,6 +1098,9 @@
       if (!parsed || parsed.version !== C.VERSION) return null;
       if (!parsed.clubs || !parsed.players || !Array.isArray(parsed.clients) || !Array.isArray(parsed.search)) return null;
       if (!D.COUNTRIES.some(function (c) { return c.id === parsed.countryId; })) return null;
+      if (!parsed.upgrades || typeof parsed.upgrades !== 'object') parsed.upgrades = {};
+      parsed.upgrades.office = clampLevel(parsed.upgrades.office, C.UPGRADES.OFFICE.MAX_LEVEL);
+      parsed.upgrades.scouts = clampLevel(parsed.upgrades.scouts, C.UPGRADES.SCOUTS.MAX_LEVEL);
       return parsed;
     } catch (err) {
       return null;
@@ -977,6 +1132,16 @@
     getUnlockedTiers: getUnlockedTiers,
     getNextUnlock: getNextUnlock,
     getAccessInfo: getAccessInfo,
+    // agency upgrades
+    getUpgradeLevel: getUpgradeLevel,
+    getClientCap: getClientCap,
+    getUpgradeCost: getUpgradeCost,
+    getScoutAbilityShift: getScoutAbilityShift,
+    getScoutAbilityRange: getScoutAbilityRange,
+    getScoutRecommendedTier: getScoutRecommendedTier,
+    canUpgrade: canUpgrade,
+    upgradeAgency: upgradeAgency,
+    getUpgradesInfo: getUpgradesInfo,
     // world
     getCountry: getCountry,
     getLeagues: getLeagues,
