@@ -121,86 +121,140 @@ TL.DATA = {
 
   COUNTRIES: [
     {
-      id: 'england', name: 'England', code: 'ENG', nationality: 'ENG',
+      id: 'england', name: 'England', nameRu: 'Англия', code: 'ENG', nationality: 'ENG',
       flavor: 'Pace, pressure and packed terraces. The English pyramid rewards ruthless negotiators.',
+      flavorRu: 'Скорость, давление и переполненные трибуны. Английская пирамида вознаграждает безжалостных переговорщиков.',
       leagues: [
         {
-          name: 'Premier League', tier: 1, shortName: 'Premier League',
+          name: 'Premier League', nameRu: 'Премьер-лига', tier: 1, shortName: 'Premier League', shortNameRu: 'Премьер-лига',
           clubs: ['Northbridge United', 'Manchester Albion', 'Merseyside Athletic', 'West London FC', 'Tyneside Rovers', 'Yorkshire City', 'Birmingham Crown', 'Brighton Harriers'],
         },
         {
-          name: 'Championship', tier: 2, shortName: 'Championship',
+          name: 'Championship', nameRu: 'Чемпионшип', tier: 2, shortName: 'Championship', shortNameRu: 'Чемпионшип',
           clubs: ['Bristol Wanderers', 'Nottingham Foresters', 'Leeds Borough', 'Sunderland Dockers', 'Coventry Sky', 'Norwich Meadow', 'Preston Mills', 'Stoke Pottery'],
+        },
+        {
+          name: 'League One', nameRu: 'Лига 1', tier: 3, shortName: 'League One', shortNameRu: 'Лига 1',
+          clubs: ['Portsmouth Dock', 'Bolton Mill', 'Charlton Heath', 'Wigan Colliery', 'Ipswich Harbour', 'Plymouth Sound', 'Barnsley Oak', 'Reading Thames'],
+        },
+        {
+          name: 'League Two', nameRu: 'Лига 2', tier: 4, shortName: 'League Two', shortNameRu: 'Лига 2',
+          clubs: ['Cambridge Fens', 'Exeter Moor', 'Swindon Ridge', 'Crewe Junction', 'Grimsby Trawlers', 'Newport Severn', 'Carlisle Border', 'Colchester Castle'],
         },
       ],
     },
     {
-      id: 'spain', name: 'Spain', code: 'ESP', nationality: 'ESP',
+      id: 'spain', name: 'Spain', nameRu: 'Испания', code: 'ESP', nationality: 'ESP',
       flavor: 'Technical football and proud clubs. Spanish sides expect a certain calibre.',
+      flavorRu: 'Техничный футбол и гордые клубы. Испанские команды требуют определённого уровня.',
       leagues: [
         {
-          name: 'La Liga', tier: 1, shortName: 'La Liga',
+          name: 'La Liga', nameRu: 'Ла Лига', tier: 1, shortName: 'La Liga', shortNameRu: 'Ла Лига',
           clubs: ['Madrid Sol', 'Barcelona Blau', 'Sevilla Toros', 'Valencia Naranja', 'Bilbao Leones', 'Vigo Celeste', 'Donostia Txuri', 'Alicante Blanco'],
         },
         {
-          name: 'Segunda División', tier: 2, shortName: 'Segunda',
+          name: 'Segunda División', nameRu: 'Сегунда', tier: 2, shortName: 'Segunda', shortNameRu: 'Сегунда',
           clubs: ['Zaragoza Maños', 'Málaga Boquerones', 'Gijón Rojiblanco', 'Granada Nazarí', 'Las Palmas Canaria', 'Almería Indalo', 'Cádiz Amarillo', 'Murcia Pimentón'],
+        },
+        {
+          name: 'Primera Federación', nameRu: 'Примера Федерасьон', tier: 3, shortName: 'Primera Fed.', shortNameRu: 'Примера Фед.',
+          clubs: ['Toledo Imperial', 'Murcia Huerta', 'Badajoz Guadiana', 'Castellón Azahar', 'Mérida Romano', 'Pontevedra Rías', 'Logroño Rioja', 'Alcorcón Sur'],
+        },
+        {
+          name: 'Segunda Federación', nameRu: 'Сегунда Федерасьон', tier: 4, shortName: 'Segunda Fed.', shortNameRu: 'Сегунда Фед.',
+          clubs: ['Linares Olivo', 'Marbella Costa', 'Teruel Mudéjar', 'Soria Duero', 'Lugo Muralla', 'Tortosa Ebro', 'Cáceres Extremadura', 'Ibiza Pitiusas'],
         },
       ],
     },
     {
-      id: 'italy', name: 'Italy', code: 'ITA', nationality: 'ITA',
+      id: 'italy', name: 'Italy', nameRu: 'Италия', code: 'ITA', nationality: 'ITA',
       flavor: 'Tactical, patient and demanding. Italian clubs rarely rush a deal.',
+      flavorRu: 'Тактика, терпение и высокие требования. Итальянские клубы редко торопят сделку.',
       leagues: [
         {
-          name: 'Serie A', tier: 1, shortName: 'Serie A',
+          name: 'Serie A', nameRu: 'Серия А', tier: 1, shortName: 'Serie A', shortNameRu: 'Серия А',
           clubs: ['Milano Rosso', 'Torino Bianconero', 'Roma Capitolina', 'Napoli Vesuvio', 'Firenze Viola', 'Bergamo Nerazzurro', 'Bologna Rossoblù', 'Genova Grifone'],
         },
         {
-          name: 'Serie B', tier: 2, shortName: 'Serie B',
+          name: 'Serie B', nameRu: 'Серия B', tier: 2, shortName: 'Serie B', shortNameRu: 'Серия B',
           clubs: ['Palermo Rosanero', 'Parma Crociato', 'Verona Gialloblù', 'Cagliari Isolani', 'Bari Galletto', 'Como Lago', 'Pisa Nerazzurro', 'Sampierdarena Blu'],
+        },
+        {
+          name: 'Serie C', nameRu: 'Серия C', tier: 3, shortName: 'Serie C', shortNameRu: 'Серия C',
+          clubs: ['Catania Etna', 'Padova Patavium', 'Vicenza Berici', 'Foggia Tavoliere', 'Crotone Pitagora', 'Siracusa Arethusa', 'Terni Cascata', 'Rimini Adriatico'],
+        },
+        {
+          name: 'Serie D', nameRu: 'Серия D', tier: 4, shortName: 'Serie D', shortNameRu: 'Серия D',
+          clubs: ['Potenza Lucana', 'Mantova Gonzaga', 'Siena Torre', 'Trapani Sale', 'Caserta Reggia', 'Pescara Delfino', 'Lecce Salento', 'Arezzo Chimera'],
         },
       ],
     },
     {
-      id: 'germany', name: 'Germany', code: 'GER', nationality: 'GER',
-      flavor: 'Big crowds, sharp recruitment and two fiercely competitive divisions.',
+      id: 'germany', name: 'Germany', nameRu: 'Германия', code: 'GER', nationality: 'GER',
+      flavor: 'Big crowds, sharp recruitment and a deep pyramid from the Bundesliga to the Regionalliga.',
+      flavorRu: 'Большие трибуны, точная селекция и глубокая пирамида — от Бундеслиги до Регионаллиги.',
       leagues: [
         {
-          name: 'Bundesliga', tier: 1, shortName: 'Bundesliga',
+          name: 'Bundesliga', nameRu: 'Бундеслига', tier: 1, shortName: 'Bundesliga', shortNameRu: 'Бундеслига',
           clubs: ['München Isar', 'Dortmund Ruhr', 'Berlin Hauptstadt', 'Hamburg Nord', 'Köln Dom', 'Leipzig Sachsen', 'Stuttgart Neckar', 'Bremen Weser'],
         },
         {
-          name: '2. Bundesliga', tier: 2, shortName: '2. Bundesliga',
+          name: '2. Bundesliga', nameRu: '2. Бундеслига', tier: 2, shortName: '2. Bundesliga', shortNameRu: '2. Бундеслига',
           clubs: ['Nürnberg Franken', 'Hannover Leine', 'Düsseldorf Rhein', 'Kaiserslautern Pfalz', 'Karlsruhe Baden', 'Magdeburg Elbe', 'Rostock Ostsee', 'Dresden Tal'],
+        },
+        {
+          name: '3. Liga', nameRu: '3. Лига', tier: 3, shortName: '3. Liga', shortNameRu: '3. Лига',
+          clubs: ['Aachen Kaiser', 'Osnabrück Brücke', 'Erfurt Dom', 'Würzburg Main', 'Halle Saale', 'Duisburg Hafen', 'Wehen Taunus', 'Sandhausen Hardt'],
+        },
+        {
+          name: 'Regionalliga', nameRu: 'Регионаллига', tier: 4, shortName: 'Regionalliga', shortNameRu: 'Регионаллига',
+          clubs: ['Offenbach Bieber', 'Essen Revier', 'Kiel Förde', 'Potsdam Havel', 'Jena Saaletal', 'Trier Mosel', 'Freiburg Breisgau', 'Augsburg Lech'],
         },
       ],
     },
     {
-      id: 'france', name: 'France', code: 'FRA', nationality: 'FRA',
+      id: 'france', name: 'France', nameRu: 'Франция', code: 'FRA', nationality: 'FRA',
       flavor: 'A production line of talent. French clubs buy smart and sell high.',
+      flavorRu: 'Кузница талантов. Французские клубы покупают умно и продают дорого.',
       leagues: [
         {
-          name: 'Ligue 1', tier: 1, shortName: 'Ligue 1',
+          name: 'Ligue 1', nameRu: 'Лига 1', tier: 1, shortName: 'Ligue 1', shortNameRu: 'Лига 1',
           clubs: ['Paris Seine', 'Marseille Phocéen', 'Lyon Rhône', 'Monaco Riviera', 'Lille Flandres', 'Nice Azur', 'Rennes Bretagne', 'Nantes Atlantique'],
         },
         {
-          name: 'Ligue 2', tier: 2, shortName: 'Ligue 2',
+          name: 'Ligue 2', nameRu: 'Лига 2', tier: 2, shortName: 'Ligue 2', shortNameRu: 'Лига 2',
           clubs: ['Bordeaux Gironde', 'Saint-Étienne Verts', 'Metz Lorraine', 'Lens Artois', 'Caen Normandie', 'Ajaccio Corse', 'Auxerre Bourgogne', 'Guingamp Armor'],
+        },
+        {
+          name: 'Championnat National', nameRu: 'Насьональ', tier: 3, shortName: 'National', shortNameRu: 'Насьональ',
+          clubs: ['Rouen Seine', 'Brest Iroise', 'Toulon Var', 'Orléans Loire', 'Red Star Banlieue', 'Bastia Castagniccia', 'Le Mans Sarthe', 'Nancy Meurthe'],
+        },
+        {
+          name: 'National 2', nameRu: 'Насьональ 2', tier: 4, shortName: 'National 2', shortNameRu: 'Насьональ 2',
+          clubs: ['Boulogne Côte', 'Cholet Mauges', 'Bergerac Dordogne', 'Épinal Vosges', 'Martigues Étang', 'Nîmes Arènes', 'Poitiers Futuroscope', 'Saint-Malo Corsaire'],
         },
       ],
     },
     {
-      id: 'brazil', name: 'Brazil', code: 'BRA', nationality: 'BRA',
-      flavor: 'Flair, intensity and a relentless talent pipeline from Série A to Série B.',
+      id: 'brazil', name: 'Brazil', nameRu: 'Бразилия', code: 'BRA', nationality: 'BRA',
+      flavor: 'Flair, intensity and a relentless talent pipeline from Série A to Série D.',
+      flavorRu: 'Яркая игра, страсть и бесконечный поток талантов — от Серии A до Серии D.',
       leagues: [
         {
-          name: 'Brasileirão Série A', tier: 1, shortName: 'Série A',
+          name: 'Brasileirão Série A', nameRu: 'Бразилейран Серия A', tier: 1, shortName: 'Série A', shortNameRu: 'Серия A',
           clubs: ['Rio Rubro', 'São Paulo Tricolor', 'Santos Praia', 'Belo Horizonte Galo', 'Porto Alegre Colorado', 'Curitiba Furacão', 'Salvador Tricolor', 'Recife Leão'],
         },
         {
-          name: 'Brasileirão Série B', tier: 2, shortName: 'Série B',
+          name: 'Brasileirão Série B', nameRu: 'Бразилейран Серия B', tier: 2, shortName: 'Série B', shortNameRu: 'Серия B',
           clubs: ['Fortaleza Sol', 'Goiânia Verde', 'Manaus Amazônia', 'Belém Jambu', 'Campinas Ponte', 'Natal Potiguar', 'Vitória Capixaba', 'Chapecó Oeste'],
+        },
+        {
+          name: 'Brasileirão Série C', nameRu: 'Бразилейран Серия C', tier: 3, shortName: 'Série C', shortNameRu: 'Серия C',
+          clubs: ['Joinville Catarina', 'Londrina Norte', 'Caxias Serra', 'Tubarão Sul', 'Juazeiro São Francisco', 'Maceió Litoral', 'Natal Potengi', 'Cuiabá Pantanal'],
+        },
+        {
+          name: 'Brasileirão Série D', nameRu: 'Бразилейран Серия D', tier: 4, shortName: 'Série D', shortNameRu: 'Серия D',
+          clubs: ['Rio Branco Acre', 'Macapá Equador', 'Boa Vista Roraima', 'Palmas Tocantins', 'Teresina Piauí', 'São Luís Maranhão', 'Aracaju Sergipe', 'Campo Grande Cerrado'],
         },
       ],
     },

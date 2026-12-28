@@ -9,6 +9,13 @@
   const C = TL.CONFIG;
   const D = TL.DATA;
 
+  function t(key, vars) {
+    return typeof TL.t === 'function' ? TL.t(key, vars) : key;
+  }
+  function tp(key, n, vars) {
+    return typeof TL.tp === 'function' ? TL.tp(key, n, vars) : key;
+  }
+
   // ---------------------------------------------------------------------------
   // Helpers & deterministic randomness
   // ---------------------------------------------------------------------------
@@ -81,7 +88,8 @@
   }
 
   function formatWage(value) {
-    return formatMoney(value) + '/wk';
+    const suffix = typeof TL.t === 'function' ? TL.t('common.perWeek') : '/wk';
+    return formatMoney(value) + suffix;
   }
 
   // ---------------------------------------------------------------------------
@@ -137,18 +145,76 @@
 
   function getWindowInfo(state) {
     const window = currentWindow(state);
+    const windowLabel = window ? t('window.' + window.id + '.name') : '';
     if (window) {
       const weeksLeft = window.endWeek - state.week;
       const detail = weeksLeft <= 0
-        ? 'Closes after this week (Week ' + window.endWeek + ')'
-        : 'Closes after Week ' + window.endWeek + ' · ' + weeksLeft + ' week' + (weeksLeft === 1 ? '' : 's') + ' left';
-      return { open: true, window: window, label: window.name + ' open', detail: detail, next: getNextWindowOpening(state) };
+        ? t('window.closesThisWeek', { week: window.endWeek })
+        : t('window.closesAfter', { week: window.endWeek, left: tp('unit.weeksLeft', weeksLeft) });
+      return { open: true, window: window, label: windowLabel, detail: detail, next: getNextWindowOpening(state) };
     }
     const next = getNextWindowOpening(state);
     const detail = next
-      ? 'Opens Season ' + next.season + ' · Week ' + next.week + ' (' + next.window.name + ', in ' + next.weeksAway + ' week' + (next.weeksAway === 1 ? '' : 's') + ')'
-      : 'Opens at the start of next season';
-    return { open: false, window: null, label: 'Window closed', detail: detail, next: next };
+      ? t('window.opensAt', {
+        season: next.season,
+        week: next.week,
+        window: t('window.' + next.window.id + '.name'),
+        when: tp('unit.inWeeks', next.weeksAway),
+      })
+      : t('window.opensNextSeason');
+    return { open: false, window: null, label: t('window.pillClosed'), detail: detail, next: next };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Agent career ladder (league access)
+  // ---------------------------------------------------------------------------
+  function getTierUnlockRequirement(tier) {
+    for (let i = 0; i < C.AGENT.TIER_UNLOCKS.length; i++) {
+      if (C.AGENT.TIER_UNLOCKS[i].tier === tier) return C.AGENT.TIER_UNLOCKS[i].transfers;
+    }
+    return null;
+  }
+
+  // Lowest tier number the agent can currently work in (1 = top flight).
+  function getBestTier(state) {
+    let best = C.AGENT.START_TIER;
+    for (let i = 0; i < C.AGENT.TIER_UNLOCKS.length; i++) {
+      const u = C.AGENT.TIER_UNLOCKS[i];
+      if (state.transfersCompleted >= u.transfers && u.tier < best) best = u.tier;
+    }
+    return best;
+  }
+
+  function isTierUnlocked(state, tier) {
+    return tier >= getBestTier(state);
+  }
+
+  function getUnlockedTiers(state) {
+    const best = getBestTier(state);
+    const tiers = [];
+    for (let tier = best; tier <= C.LEAGUES_COUNT; tier++) tiers.push(tier);
+    return tiers;
+  }
+
+  function getNextUnlock(state) {
+    let next = null;
+    for (let i = 0; i < C.AGENT.TIER_UNLOCKS.length; i++) {
+      const u = C.AGENT.TIER_UNLOCKS[i];
+      if (state.transfersCompleted < u.transfers) {
+        if (!next || u.transfers < next.required) {
+          next = { tier: u.tier, required: u.transfers, remaining: u.transfers - state.transfersCompleted };
+        }
+      }
+    }
+    return next;
+  }
+
+  function getAccessInfo(state) {
+    return {
+      bestTier: getBestTier(state),
+      unlockedTiers: getUnlockedTiers(state),
+      next: getNextUnlock(state),
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -169,7 +235,15 @@
         const club = state.clubs[id + '-c' + (ci + 1)];
         if (club) clubs.push(club);
       }
-      result.push({ id: id, name: league.name, shortName: league.shortName || league.name, tier: league.tier || li + 1, clubs: clubs });
+      result.push({
+        id: id,
+        name: league.name,
+        nameRu: league.nameRu || league.name,
+        shortName: league.shortName || league.name,
+        shortNameRu: league.shortNameRu || league.shortName || league.name,
+        tier: league.tier || li + 1,
+        clubs: clubs,
+      });
     }
     return result;
   }
@@ -234,6 +308,7 @@
           name: league.clubs[ci],
           leagueId: leagueId,
           leagueName: league.name,
+          leagueNameRu: league.nameRu || league.name,
           leagueTier: tier,
           countryId: country.id,
           prestige: prestige,
@@ -304,14 +379,13 @@
   function buildScoutingSummary(positionCode, age, ability, potential) {
     const S = C.SCOUTING;
     const gap = potential - ability;
-    const first = S.POSITION_LINES[positionCode] || '';
-    let second;
-    if (age <= S.WONDERKID_MAX_AGE && gap >= S.WONDERKID_MIN_GAP) second = S.TRAJECTORIES.WONDERKID;
-    else if (gap >= S.HIGH_POTENTIAL_MIN_GAP) second = S.TRAJECTORIES.HIGH_POTENTIAL;
-    else if (age <= S.YOUNG_MAX_AGE) second = S.TRAJECTORIES.YOUNG;
-    else if (age <= S.PRIME_MAX_AGE) second = S.TRAJECTORIES.PRIME;
-    else second = S.TRAJECTORIES.VETERAN;
-    return first + ' ' + second;
+    let trajectory;
+    if (age <= S.WONDERKID_MAX_AGE && gap >= S.WONDERKID_MIN_GAP) trajectory = 'WONDERKID';
+    else if (gap >= S.HIGH_POTENTIAL_MIN_GAP) trajectory = 'HIGH_POTENTIAL';
+    else if (age <= S.YOUNG_MAX_AGE) trajectory = 'YOUNG';
+    else if (age <= S.PRIME_MAX_AGE) trajectory = 'PRIME';
+    else trajectory = 'VETERAN';
+    return t('scout.line.' + positionCode) + ' ' + t('scout.traj.' + trajectory);
   }
 
   function getNationality(code) {
@@ -338,7 +412,13 @@
     for (let i = 0; i < C.PLAYER.AGE_BANDS.length; i++) {
       if (age <= C.PLAYER.AGE_BANDS[i].maxAge) { band = C.PLAYER.AGE_BANDS[i]; break; }
     }
-    const ability = randInt(state, band.abilityMin, band.abilityMax);
+    const offsets = C.AGENT.TIER_TALENT_OFFSETS || {};
+    const talentOffset = offsets[getBestTier(state)] || 0;
+    const ability = clamp(
+      randInt(state, band.abilityMin, band.abilityMax) + talentOffset,
+      C.PLAYER.MIN_ABILITY,
+      C.PLAYER.MAX_ABILITY
+    );
     const gap = randInt(state, band.gapMin, band.gapMax);
     const potential = Math.min(C.PLAYER.POTENTIAL_CAP, ability + Math.max(0, gap));
     const position = pickWeighted(state, C.PLAYER.POSITIONS, function (p) { return p.weight; });
@@ -396,11 +476,25 @@
   // ---------------------------------------------------------------------------
   // Log
   // ---------------------------------------------------------------------------
-  function addLog(state, type, text) {
-    const entry = { id: 'l' + state.nextLogSeq++, season: state.season, week: state.week, type: type, text: text };
+  function addLog(state, type, key, params) {
+    const entry = {
+      id: 'l' + state.nextLogSeq++,
+      season: state.season,
+      week: state.week,
+      type: type,
+      key: key,
+      params: params || {},
+    };
     state.log.unshift(entry);
     if (state.log.length > C.LOG_LIMIT) state.log.length = C.LOG_LIMIT;
     return entry;
+  }
+
+  // Resolves a stored log entry in the currently selected language.
+  function logText(entry) {
+    if (!entry) return '';
+    if (entry.key) return t(entry.key, entry.params);
+    return entry.text || '';
   }
 
   // ---------------------------------------------------------------------------
@@ -441,19 +535,19 @@
     };
 
     buildClubs(state, country);
-    addLog(state, 'info', agentName + ' opens a new agency in ' + country.name + '.');
+    addLog(state, 'info', 'log.newAgency', { name: agentName, countryId: country.id });
     const openingWindow = currentWindow(state);
     if (openingWindow) {
-      addLog(state, 'window', openingWindow.name + ' is open (Weeks ' + openingWindow.startWeek + '–' + openingWindow.endWeek + '). Transfers are enabled.');
+      addLog(state, 'window', 'log.windowOpen', { windowId: openingWindow.id, start: openingWindow.startWeek, end: openingWindow.endWeek });
     }
     // Game start always brings exactly NEWCOMERS_PER_WINDOW newcomers to Player Search.
     const newcomers = spawnNewcomers(state, openingWindow);
-    addLog(state, 'arrive', newcomers.length + ' new free agents have arrived in Player Search.');
+    addLog(state, 'arrive', 'log.arrivals', { count: newcomers.length });
     return state;
   }
 
   function startNewSeason(state) {
-    addLog(state, 'season', 'Season ' + state.season + ' begins. Players are a year older and club budgets have been refreshed.');
+    addLog(state, 'season', 'log.newSeason', { season: state.season });
     Object.keys(state.players).forEach(function (id) {
       const p = state.players[id];
       p.age += 1;
@@ -493,16 +587,16 @@
     const windowNow = currentWindow(state);
     const opening = windowStartingAt(state.week);
     if (opening) {
-      addLog(state, 'window', opening.name + ' is open (Weeks ' + opening.startWeek + '–' + opening.endWeek + '). Transfers are enabled.');
+      addLog(state, 'window', 'log.windowOpen', { windowId: opening.id, start: opening.startWeek, end: opening.endWeek });
       events.windowOpened = opening;
       const newcomers = spawnNewcomers(state, opening);
       events.arrivals = newcomers.map(function (p) { return p.id; });
-      addLog(state, 'arrive', newcomers.length + ' new free agents have arrived in Player Search.');
+      addLog(state, 'arrive', 'log.arrivals', { count: newcomers.length });
     } else if (windowNow && !previousWindow) {
-      addLog(state, 'window', windowNow.name + ' is open (Weeks ' + windowNow.startWeek + '–' + windowNow.endWeek + '). Transfers are enabled.');
+      addLog(state, 'window', 'log.windowOpen', { windowId: windowNow.id, start: windowNow.startWeek, end: windowNow.endWeek });
       events.windowOpened = windowNow;
     } else if (!windowNow && previousWindow) {
-      addLog(state, 'window', previousWindow.name + ' has closed. Transfers are locked until the next window.');
+      addLog(state, 'window', 'log.windowClosed', { windowId: previousWindow.id });
       events.windowClosed = previousWindow;
     }
     return events;
@@ -513,43 +607,47 @@
   // ---------------------------------------------------------------------------
   function signClient(state, playerId) {
     const idx = state.search.indexOf(playerId);
-    if (idx === -1) return { ok: false, reason: 'That player is no longer in Player Search.' };
+    if (idx === -1) return { ok: false, reason: t('toast.unavailable') };
     const player = state.players[playerId];
-    if (!player) return { ok: false, reason: 'Player not found.' };
+    if (!player) return { ok: false, reason: t('toast.unavailable') };
     state.search.splice(idx, 1);
     player.isClient = true;
     player.signedSeason = state.season;
     player.signedWeek = state.week;
     if (state.clients.indexOf(playerId) === -1) state.clients.push(playerId);
-    addLog(state, 'sign', 'Signed ' + player.name + ' (' + player.positionLabel + ', ' + player.age + ') as an agency client.');
+    addLog(state, 'sign', 'log.signed', { player: player.name, position: player.position, age: player.age });
     return { ok: true, player: player };
   }
 
   function skipNewcomer(state, playerId) {
     const idx = state.search.indexOf(playerId);
-    if (idx === -1) return { ok: false, reason: 'That player is no longer in Player Search.' };
+    if (idx === -1) return { ok: false, reason: t('toast.unavailable') };
     const player = state.players[playerId];
     state.search.splice(idx, 1);
-    addLog(state, 'skip', 'Passed on ' + player.name + ' — removed from Player Search.');
+    addLog(state, 'skip', 'log.skipped', { player: player.name });
     return { ok: true, player: player };
   }
 
   // ---------------------------------------------------------------------------
   // Transfers
   // ---------------------------------------------------------------------------
+  function reasonFields(key, params) {
+    const p = params || {};
+    return { reasonKey: key, reasonParams: p, reason: t(key, p) };
+  }
+
   function getMoveEligibility(state, player) {
-    if (!player.isClient) return { allowed: false, kind: 'not_client', reason: 'Only agency clients can be sent to clubs.' };
+    if (!player.isClient) {
+      return Object.assign({ allowed: false, kind: 'not_client' }, reasonFields('reason.notClient'));
+    }
     const window = currentWindow(state);
     if (!window) {
       const next = getNextWindowOpening(state);
-      return {
-        allowed: false,
-        kind: 'window',
-        reason: 'Transfers are disabled while the window is closed.' + (next ? ' Reopens Season ' + next.season + ', Week ' + next.week + ' (' + next.window.name + ').' : ''),
-      };
+      const params = next ? { season: next.season, week: next.week, windowId: next.window.id } : {};
+      return Object.assign({ allowed: false, kind: 'window' }, reasonFields('reason.windowClosed', params));
     }
     if (player.movedInWindow === windowKey(state, window)) {
-      return { allowed: false, kind: 'moved', reason: 'This player has already completed a transfer this window. A player can make at most one move per window.' };
+      return Object.assign({ allowed: false, kind: 'moved' }, reasonFields('reason.moved'));
     }
     return { allowed: true, kind: 'ok', reason: '', window: window };
   }
@@ -557,32 +655,30 @@
   // Evaluates a possible move without mutating state (used by proposeMove and tests).
   function evaluateMove(state, player, club, window) {
     const N = C.NEGOTIATION;
-    const groups = C.PLAYER.GROUPS;
     const need = getSquadNeed(club, player.group);
     const fee = computeAskingFee(player);
     const wage = player.wageDemand;
     const commission = computeCommission(fee);
     const base = { fee: fee, wage: wage, commission: commission, need: need };
 
+    if (!isTierUnlocked(state, club.leagueTier)) {
+      const required = getTierUnlockRequirement(club.leagueTier) || 0;
+      return Object.assign(base, { accepted: false, kind: 'tier_locked' }, reasonFields('reason.tierLocked', { tier: club.leagueTier, required: required }));
+    }
+
     // Hard constraints: squad space, transfer budget, wage budget.
     if (club.squadSize >= C.SQUAD.MAX_SIZE) {
-      return Object.assign(base, {
-        accepted: false, kind: 'squad_full',
-        reason: 'Squad is full: ' + club.name + ' already have ' + club.squadSize + '/' + C.SQUAD.MAX_SIZE + ' registered players.',
-      });
+      return Object.assign(base, { accepted: false, kind: 'squad_full' },
+        reasonFields('reason.squadFull', { club: club.name, count: club.squadSize, max: C.SQUAD.MAX_SIZE }));
     }
     if (fee > club.transferBudget) {
-      return Object.assign(base, {
-        accepted: false, kind: 'budget',
-        reason: 'Transfer budget too low: ' + club.name + ' can afford ' + formatMoney(club.transferBudget) + ', but the deal needs a ' + formatMoney(fee) + ' fee.',
-      });
+      return Object.assign(base, { accepted: false, kind: 'budget' },
+        reasonFields('reason.budgetHard', { club: club.name, budget: formatMoney(club.transferBudget), fee: formatMoney(fee) }));
     }
     const wageRoom = getWageRoom(club);
     if (wage > wageRoom) {
-      return Object.assign(base, {
-        accepted: false, kind: 'wage',
-        reason: 'Wage budget too low: ' + club.name + ' have ' + formatMoney(wageRoom) + '/wk of wage room, but ' + player.name + ' asks for ' + formatMoney(wage) + '/wk.',
-      });
+      return Object.assign(base, { accepted: false, kind: 'wage' },
+        reasonFields('reason.wageHard', { club: club.name, room: formatMoney(wageRoom), player: player.name, wage: formatMoney(wage) }));
     }
 
     // Soft club evaluation: budget fit, wage fit, squad need, ability, upside, random factor.
@@ -609,28 +705,37 @@
 
     if (score < N.ACCEPT_THRESHOLD) {
       let kind;
-      let reason;
+      let fields;
       if (need.level === 'Low' && abilityFit < N.WEIGHTS.NEED_HIGH) {
         kind = 'need';
-        reason = 'No squad need: ' + club.name + ' already have ' + need.count + ' ' + groups[player.group].plural +
-          ' (target ' + need.target + ') and do not see ' + player.name + ' as an upgrade.';
+        fields = reasonFields('reason.noNeed', {
+          club: club.name, count: need.count, group: player.group, target: need.target, player: player.name,
+        });
       } else if (abilityFit < N.REASON_ABILITY_BELOW) {
         kind = 'ability';
-        reason = 'Player not at the required level: ' + club.name + ' expect an ability of roughly ' + Math.round(level) +
-          ', while ' + player.name + ' is rated ' + player.ability + '.';
+        fields = reasonFields('reason.abilityLow', {
+          club: club.name, level: Math.round(level), player: player.name, ability: player.ability,
+        });
       } else if (budgetFit < N.REASON_BUDGET_FIT_BELOW) {
         kind = 'budget';
-        reason = 'Fee too high for the budget: ' + formatMoney(fee) + ' would use ' +
-          Math.round((fee / Math.max(1, club.transferBudget)) * 100) + '% of ' + club.name + '\'s ' + formatMoney(club.transferBudget) + ' transfer budget.';
+        fields = reasonFields('reason.feeHigh', {
+          fee: formatMoney(fee),
+          pct: Math.round((fee / Math.max(1, club.transferBudget)) * 100),
+          club: club.name,
+          budget: formatMoney(club.transferBudget),
+        });
       } else if (wageFit < N.REASON_WAGE_FIT_BELOW) {
         kind = 'wage';
-        reason = 'Wage demands too high: ' + formatMoney(wage) + '/wk would use ' +
-          Math.round((wage / Math.max(1, wageRoom)) * 100) + '% of ' + club.name + '\'s remaining wage room.';
+        fields = reasonFields('reason.wageHigh', {
+          wage: formatMoney(wage),
+          pct: Math.round((wage / Math.max(1, wageRoom)) * 100),
+          club: club.name,
+        });
       } else {
         kind = 'value';
-        reason = club.name + ' rejected the move: the board were not convinced by the overall package.';
+        fields = reasonFields('reason.board', { club: club.name });
       }
-      return Object.assign(base, { accepted: false, kind: kind, reason: reason, components: components });
+      return Object.assign(base, { accepted: false, kind: kind, components: components }, fields);
     }
 
     // Player consent.
@@ -648,12 +753,12 @@
     consentScore += playerRoll * P.RANDOM_SPREAD;
 
     if (consentScore < P.THRESHOLD) {
-      const reason = 'Player declined: ' + player.name + ' is holding out for a bigger club than ' + club.name +
-        ' (club prestige ' + club.prestige + ' vs. the player\'s ambition of ' + Math.round(ambition) + ').';
       return Object.assign(base, {
-        accepted: false, kind: 'player_consent', reason: reason,
+        accepted: false, kind: 'player_consent',
         components: components, consentScore: consentScore, ambition: ambition,
-      });
+      }, reasonFields('reason.consent', {
+        player: player.name, club: club.name, prestige: club.prestige, ambition: Math.round(ambition),
+      }));
     }
 
     return Object.assign(base, {
@@ -707,16 +812,32 @@
     };
     player.history.push(record);
 
+    const beforeBestTier = getBestTier(state);
     state.money += commission;
     state.commissionTotal += commission;
     state.transfersCompleted += 1;
 
+    const afterBestTier = getBestTier(state);
+    const unlockedTiers = [];
+    if (afterBestTier < beforeBestTier) {
+      for (let tier = beforeBestTier - 1; tier >= afterBestTier; tier--) {
+        if (getTierUnlockRequirement(tier) != null) unlockedTiers.push(tier);
+      }
+      for (let i = 0; i < unlockedTiers.length; i++) {
+        addLog(state, 'unlock', 'log.unlocked', { tier: unlockedTiers[i] });
+      }
+    }
+
     if (oldClub) {
-      addLog(state, 'transfer', player.name + ' completed a ' + formatMoney(fee) + ' move from ' + oldClub.name + ' to ' + club.name +
-        ' (' + formatMoney(wage) + '/wk). Commission ' + formatMoney(commission) + '.');
+      addLog(state, 'transfer', 'log.transferFrom', {
+        player: player.name, fee: formatMoney(fee), from: oldClub.name, to: club.name,
+        wage: formatMoney(wage), commission: formatMoney(commission),
+      });
     } else {
-      addLog(state, 'transfer', club.name + ' signed free agent ' + player.name + ' for a ' + formatMoney(fee) + ' signing-on fee (' +
-        formatMoney(wage) + '/wk). Commission ' + formatMoney(commission) + '.');
+      addLog(state, 'transfer', 'log.transferFree', {
+        club: club.name, player: player.name, fee: formatMoney(fee),
+        wage: formatMoney(wage), commission: formatMoney(commission),
+      });
     }
 
     return Object.assign({
@@ -727,6 +848,7 @@
       newBalance: state.money,
       components: evaluation.components,
       consentScore: evaluation.consentScore,
+      unlockedTiers: unlockedTiers,
     }, record);
   }
 
@@ -734,7 +856,7 @@
     const player = state.players[playerId];
     const club = state.clubs[clubId];
     if (!player || !club) {
-      return { accepted: false, kind: 'error', reason: 'That move is not available.', playerId: playerId, clubId: clubId };
+      return { accepted: false, kind: 'error', reason: t('reason.unavailable'), playerId: playerId, clubId: clubId };
     }
     const fee = computeAskingFee(player);
     const wage = player.wageDemand;
@@ -745,27 +867,57 @@
     };
 
     const window = currentWindow(state);
-    if (!window) return Object.assign({}, base, { kind: 'window', reason: 'Transfers are disabled outside an open transfer window.' });
-    if (!player.isClient) return Object.assign({}, base, { kind: 'not_client', reason: 'Only agency clients can be sent to clubs.' });
-    if (player.currentClubId === club.id) return Object.assign({}, base, { kind: 'same_club', reason: player.name + ' already plays for ' + club.name + '.' });
+    if (!window) {
+      return Object.assign({}, base, { kind: 'window' }, reasonFields('reason.windowClosed', {}));
+    }
+    if (!player.isClient) {
+      return Object.assign({}, base, { kind: 'not_client' }, reasonFields('reason.notClient'));
+    }
+    if (player.currentClubId === club.id) {
+      return Object.assign({}, base, { kind: 'same_club' }, reasonFields('reason.sameClub', { player: player.name, club: club.name }));
+    }
 
     const key = windowKey(state, window);
     if (player.movedInWindow === key) {
-      return Object.assign({}, base, { kind: 'moved', reason: player.name + ' has already completed a transfer this window (one move per player per window).' });
+      return Object.assign({}, base, { kind: 'moved' }, reasonFields('reason.moved'));
+    }
+    if (!isTierUnlocked(state, club.leagueTier)) {
+      const required = getTierUnlockRequirement(club.leagueTier) || 0;
+      return Object.assign({}, base, { kind: 'tier_locked' },
+        reasonFields('reason.tierLocked', { tier: club.leagueTier, required: required }));
     }
     const previous = player.rejectedBy[key] && player.rejectedBy[key][club.id];
     if (previous) {
-      return Object.assign({}, base, { kind: previous.kind, reason: previous.reason, alreadyRejected: true });
+      const fields = previous.reasonKey
+        ? reasonFields(previous.reasonKey, previous.reasonParams)
+        : { reason: previous.reason || '' };
+      return Object.assign({}, base, { kind: previous.kind, alreadyRejected: true }, fields);
     }
 
     const evaluation = evaluateMove(state, player, club, window);
     if (!evaluation.accepted) {
       if (!player.rejectedBy[key]) player.rejectedBy[key] = {};
-      player.rejectedBy[key][club.id] = { kind: evaluation.kind, reason: evaluation.reason, season: state.season, week: state.week };
-      addLog(state, 'reject', club.name + ' rejected ' + player.name + ': ' + evaluation.reason);
+      player.rejectedBy[key][club.id] = {
+        kind: evaluation.kind,
+        reasonKey: evaluation.reasonKey,
+        reasonParams: evaluation.reasonParams,
+        season: state.season,
+        week: state.week,
+      };
+      addLog(state, 'reject', 'log.rejected', {
+        club: club.name,
+        player: player.name,
+        reasonKey: evaluation.reasonKey,
+        reasonParams: evaluation.reasonParams,
+      });
       return Object.assign({}, base, {
-        kind: evaluation.kind, reason: evaluation.reason,
-        fee: evaluation.fee, wage: evaluation.wage, commission: evaluation.commission,
+        kind: evaluation.kind,
+        reason: evaluation.reason,
+        reasonKey: evaluation.reasonKey,
+        reasonParams: evaluation.reasonParams,
+        fee: evaluation.fee,
+        wage: evaluation.wage,
+        commission: evaluation.commission,
         components: evaluation.components,
       });
     }
@@ -818,6 +970,13 @@
     windowKey: windowKey,
     getNextWindowOpening: getNextWindowOpening,
     getWindowInfo: getWindowInfo,
+    // career ladder / league access
+    getTierUnlockRequirement: getTierUnlockRequirement,
+    getBestTier: getBestTier,
+    isTierUnlocked: isTierUnlocked,
+    getUnlockedTiers: getUnlockedTiers,
+    getNextUnlock: getNextUnlock,
+    getAccessInfo: getAccessInfo,
     // world
     getCountry: getCountry,
     getLeagues: getLeagues,
@@ -837,6 +996,7 @@
     getMoveEligibility: getMoveEligibility,
     evaluateMove: evaluateMove,
     proposeMove: proposeMove,
+    logText: logText,
     // persistence
     saveState: saveState,
     loadState: loadState,
