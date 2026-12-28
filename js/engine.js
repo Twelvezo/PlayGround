@@ -1092,15 +1092,32 @@
   function loadState() {
     try {
       if (typeof localStorage === 'undefined') return null;
-      const raw = localStorage.getItem(C.SAVE_KEY);
+      let raw = localStorage.getItem(C.SAVE_KEY);
+      let legacyKey = null;
+      if (!raw) {
+        const legacyKeys = C.LEGACY_SAVE_KEYS || [];
+        for (let i = 0; i < legacyKeys.length; i++) {
+          const candidate = localStorage.getItem(legacyKeys[i]);
+          if (candidate) { raw = candidate; legacyKey = legacyKeys[i]; break; }
+        }
+      }
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (!parsed || parsed.version !== C.VERSION) return null;
+      const legacyVersion = legacyKey ? 2 : null;
+      if (!parsed || (parsed.version !== C.VERSION && parsed.version !== legacyVersion)) return null;
       if (!parsed.clubs || !parsed.players || !Array.isArray(parsed.clients) || !Array.isArray(parsed.search)) return null;
       if (!D.COUNTRIES.some(function (c) { return c.id === parsed.countryId; })) return null;
+      // Older saves predate agency upgrades; they start at Level 1.
       if (!parsed.upgrades || typeof parsed.upgrades !== 'object') parsed.upgrades = {};
       parsed.upgrades.office = clampLevel(parsed.upgrades.office, C.UPGRADES.OFFICE.MAX_LEVEL);
       parsed.upgrades.scouts = clampLevel(parsed.upgrades.scouts, C.UPGRADES.SCOUTS.MAX_LEVEL);
+      if (legacyKey) {
+        parsed.version = C.VERSION;
+        try {
+          localStorage.setItem(C.SAVE_KEY, JSON.stringify(parsed));
+          localStorage.removeItem(legacyKey);
+        } catch (err) { /* keep playing even if write-back fails */ }
+      }
       return parsed;
     } catch (err) {
       return null;
@@ -1109,7 +1126,10 @@
 
   function clearSavedState() {
     try {
-      if (typeof localStorage !== 'undefined') localStorage.removeItem(C.SAVE_KEY);
+      if (typeof localStorage === 'undefined') return;
+      localStorage.removeItem(C.SAVE_KEY);
+      const legacyKeys = C.LEGACY_SAVE_KEYS || [];
+      for (let i = 0; i < legacyKeys.length; i++) localStorage.removeItem(legacyKeys[i]);
     } catch (err) { /* ignore */ }
   }
 

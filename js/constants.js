@@ -7,6 +7,7 @@ window.TL = window.TL || {};
 TL.CONFIG = {
   VERSION: 3,
   SAVE_KEY: 'touchline.career.v3',
+  LEGACY_SAVE_KEYS: ['touchline.career.v2'],
   LANGUAGE_KEY: 'touchline.language.v1',
   DEFAULT_LANGUAGE: 'en',
   LANGUAGES: ['en', 'ru'],
@@ -46,7 +47,7 @@ TL.CONFIG = {
     SCOUTS: {
       MAX_LEVEL: 4,
       ABILITY_PER_LEVEL: 7, // newcomer ability shift above Level 1
-      COSTS: [50000, 150000, 400000, 850000],
+      COSTS: [50000, 150000, 400000],
     },
   },
 
